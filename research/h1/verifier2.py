@@ -48,10 +48,13 @@ def curve_on(docs, R, p, base, grid=GRID):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--model", default="logreg"); ap.add_argument("--split", default="doc")
     ap.add_argument("--policy", action="store_true"); ap.add_argument("--tag", default=""); ap.add_argument("--gretel_w", type=float, default=0.5)
-    ap.add_argument("--save_oof"); ap.add_argument("--noguard", action="store_true")
+    ap.add_argument("--save_oof"); ap.add_argument("--noguard", action="store_true"); ap.add_argument("--nameguard", action="store_true")
     a = ap.parse_args(); t0 = time.time()
     docs = D.load("standard", D.DEV, policy=a.policy); R = D.rows(docs)
     guard = np.array([D.protected(docs[r[0]]["fin"][r[1]]) if a.noguard else D.guarded(docs[r[0]], docs[r[0]]["fin"][r[1]]) for r in R])
+    if a.nameguard:
+        import nameguard as N
+        guard |= np.array([sp.type != "DATE" and N.nameish(docs[r[0]]["text"][sp.start:sp.end]) for r in R for sp in [docs[r[0]]["fin"][r[1]]]])
     cand = ~guard; y = np.array([r[4] for r in R]); g = np.array([r[0] for r in R])
     w = np.array([a.gretel_w if docs[r[0]]["set"] == "eval_gretel_fin" else 1.0 for r in R])
     # put score and n_sources first so "twofeat" can slice them
@@ -109,7 +112,7 @@ def main():
     if a.save_oof: np.save(a.save_oof, oof)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=D.ROOT).stdout.strip()
     rec = {"exp": "EXP-001", "hyp": "H1", "protocol": "v2", "tag": a.tag, "commit": commit, "mode": "standard", "model": a.model, "split": a.split,
-           "policy": a.policy, "guard": not a.noguard, "gretel_w": a.gretel_w, "primary_sets": D.PRIMARY, "n_docs": len(docs), "n_findings": len(R),
+           "policy": a.policy, "guard": not a.noguard, "nameguard": a.nameguard, "gretel_w": a.gretel_w, "primary_sets": D.PRIMARY, "n_docs": len(docs), "n_findings": len(R),
            "n_candidates": int(cand.sum()), "auc_primary": auc and round(auc, 4), "guard_ceiling_fp_removed": ceil,
            "base_primary": {k: base[k] for k in KEYS}, "after_primary": {k: hm[k] for k in KEYS}, "honest": op, "fold_thr": picked,
            "oracle_at_bar": V.pick(curve, 0.1, 0.3), "curve_primary": curve, "per_set": per_set, "secs": round(time.time() - t0)}
