@@ -1,0 +1,2498 @@
+{
+ "version": 1,
+ "generated": "2026-12-18",
+ "status": "research-only; NOT wired into product code. Built from public specifications; no dev or held-out document text was used beyond counting EDIFACT segment tags in eval_gretel_fin (dev).",
+ "schema": {
+  "tag": "field/tag/path as written in the format",
+  "personal": "true | false | 'ambiguous' (needs context: role code, qualifier, or free text)",
+  "redactd_type": "coarse type from redactd/coarse.py; '|' joins alternatives decided by context; null when not personal",
+  "tier": "direct | indirect per bench/taxonomy.py; null when not personal",
+  "never_redact": "fields whose values are amounts, currencies, codes, counts or protocol references; a candidate whitelist for H4"
+ },
+ "taxonomy_conflicts": [
+  {
+   "what": "BIC of a bank (ISO 20022 agent BICFI, MT103 52a-57a, MT header BICs)",
+   "spec": "institution identifier, not personal",
+   "taxonomy": "swift_bic -> FIN_ID direct",
+   "rule": "bic"
+  },
+  {
+   "what": "US routing / ABA number (NACHA RDFI id, MT/ISO clearing ids)",
+   "spec": "identifies a bank",
+   "taxonomy": "routing -> FIN_ID direct",
+   "rule": "aba"
+  },
+  {
+   "what": "employer / company tax id (W-2 box b EIN, NACHA Company Identification, 1099 payer TIN of a business)",
+   "spec": "org identifier",
+   "taxonomy": "tax_id -> GOV_ID direct",
+   "rule": "gov_keyword ('ein', 'tin')"
+  },
+  {
+   "what": "bank account in institution fields (MT103 :53B:/:57B: /account line)",
+   "spec": "bank nostro/vostro, not personal",
+   "taxonomy": "account_number -> FIN_ID direct",
+   "rule": "swift_party_account (matches 5[2-8][AD])"
+  }
+ ],
+ "formats": [
+  {
+   "id": "iso20022",
+   "messages": [
+    "pain.001",
+    "pacs.008",
+    "camt.052",
+    "camt.053",
+    "camt.054"
+   ],
+   "sources": [
+    {
+     "url": "https://www.six-group.com/dam/download/banking-services/standardization/sps/ig-credit-transfer-sps-2026-en.pdf",
+     "what": "pain.001 implementation guide (Swiss Payment Standards 2026)",
+     "official": "national profile of ISO 20022 (SIX); element names identical to base ISO 20022"
+    },
+    {
+     "url": "https://www.six-group.com/dam/download/banking-services/standardization/sps/ig-cash-management-sps-2026-en.pdf",
+     "what": "camt.052/053/054 implementation guide (SPS 2026)",
+     "official": "national profile (SIX)"
+    },
+    {
+     "url": "https://www.six-group.com/dam/download/banking-services/standardization/sic-eurosic/5-3/ig-base-document-ch-interbank-2026-en.pdf",
+     "what": "SIC/euroSIC interbank base document incl. pacs.008",
+     "official": "national profile (SIX)"
+    },
+    {
+     "url": "https://www.six-group.com/dam/download/banking-services/standardization/sic-eurosic/5-3/ig-xml-schemas-ch-interbank-2026-en.zip",
+     "what": "pacs.008.001.08 CH XSD; element list extracted from the schema",
+     "official": "national profile (SIX)"
+    }
+   ],
+   "context_rule": "Classify a leaf by its nearest party-role ancestor. Under a PARTY role, identity leaves are personal. Under an AGENT role, the same leaf names (Nm, PstlAdr/*, BICFI) belong to a bank and are not personal.",
+   "party_roles": [
+    "Dbtr",
+    "Cdtr",
+    "UltmtDbtr",
+    "UltmtCdtr",
+    "InitgPty",
+    "Ownr",
+    "RltdPties/Dbtr",
+    "RltdPties/Cdtr",
+    "RltdPties/UltmtDbtr",
+    "RltdPties/UltmtCdtr",
+    "Invcr",
+    "Invcee",
+    "CdtrAcct",
+    "DbtrAcct",
+    "UltmtDbtrAcct",
+    "UltmtCdtrAcct",
+    "Acct (camt statement account)",
+    "TaxRmt/Dbtr",
+    "TaxRmt/Cdtr",
+    "Grnshee",
+    "GrnshmtAdmstr"
+   ],
+   "agent_roles": [
+    "DbtrAgt",
+    "CdtrAgt",
+    "IntrmyAgt1",
+    "IntrmyAgt2",
+    "IntrmyAgt3",
+    "PrvsInstgAgt1",
+    "InstgAgt",
+    "InstdAgt",
+    "FwdgAgt",
+    "Svcr",
+    "RltdAgts/*",
+    "Acct/Svcr"
+   ],
+   "fields": [
+    {
+     "tag": "<party>/Nm",
+     "name": "party name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "may be an organisation; recall-first: treat as NAME unless an Id/OrgId with LEI/AnyBIC sibling marks it as an org"
+    },
+    {
+     "tag": "<party>/PstlAdr/StrtNm",
+     "name": "street name",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/PstlAdr/BldgNb",
+     "name": "building number",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/PstlAdr/BldgNm",
+     "name": "building name",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/PstlAdr/Flr",
+     "name": "floor",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/PstlAdr/PstBx",
+     "name": "PO box",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/PstlAdr/Room",
+     "name": "room",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/PstlAdr/AdrLine",
+     "name": "unstructured address line",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct",
+     "note": "may also hold a name or postcode+town"
+    },
+    {
+     "tag": "<party>/PstlAdr/PstCd",
+     "name": "postcode",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/PstlAdr/TwnNm",
+     "name": "town",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/PstlAdr/TwnLctnNm",
+     "name": "town location",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/PstlAdr/DstrctNm",
+     "name": "district",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/PstlAdr/CtrySubDvsn",
+     "name": "state/region",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/PstlAdr/Ctry",
+     "name": "country code (ISO 3166 alpha-2)",
+     "personal": "ambiguous",
+     "redactd_type": "ADDRESS",
+     "tier": "indirect",
+     "note": "two-letter code; a country is indirect only; never in the direct@ metric"
+    },
+    {
+     "tag": "<party>/Id/PrvtId/DtAndPlcOfBirth/BirthDt",
+     "name": "date of birth",
+     "personal": true,
+     "redactd_type": "DATE",
+     "tier": "direct",
+     "note": "taxonomy: date_of_birth is direct"
+    },
+    {
+     "tag": "<party>/Id/PrvtId/DtAndPlcOfBirth/CityOfBirth",
+     "name": "city of birth",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/Id/PrvtId/DtAndPlcOfBirth/PrvcOfBirth",
+     "name": "province of birth",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/Id/PrvtId/DtAndPlcOfBirth/CtryOfBirth",
+     "name": "country of birth",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/Id/PrvtId/Othr/Id",
+     "name": "private identifier (passport, national id, customer no.)",
+     "personal": true,
+     "redactd_type": "GOV_ID",
+     "tier": "direct",
+     "note": "sibling SchmeNm/Cd says which (e.g. CUST customer no. -> FIN_ID, CCPT passport, NIDN national id, SOSE social security, TXID tax id, DRLC driving licence)"
+    },
+    {
+     "tag": "<party>/Id/PrvtId/Othr/SchmeNm/Cd",
+     "name": "id scheme code",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "code list value (CUST, NIDN, CCPT...)"
+    },
+    {
+     "tag": "<party>/Id/PrvtId/Othr/Issr",
+     "name": "id issuer",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "usually an authority name; not personal"
+    },
+    {
+     "tag": "<party>/Id/OrgId/AnyBIC",
+     "name": "organisation BIC",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "org identifier"
+    },
+    {
+     "tag": "<party>/Id/OrgId/LEI",
+     "name": "LEI",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "org identifier (20 chars, ISO 17442)"
+    },
+    {
+     "tag": "<party>/Id/OrgId/Othr/Id",
+     "name": "organisation identifier",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "company registration or customer no.; recall-first keep redacting"
+    },
+    {
+     "tag": "<party>/CtryOfRes",
+     "name": "country of residence",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/CtctDtls/NmPrfx",
+     "name": "name prefix (DOCT/MADM/MISS/MIST/MIKS)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "code; but it reveals gender -> DEMOGRAPHIC if policy wants"
+    },
+    {
+     "tag": "<party>/CtctDtls/Nm",
+     "name": "contact name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/CtctDtls/PhneNb",
+     "name": "phone",
+     "personal": true,
+     "redactd_type": "CONTACT",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/CtctDtls/MobNb",
+     "name": "mobile",
+     "personal": true,
+     "redactd_type": "CONTACT",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/CtctDtls/FaxNb",
+     "name": "fax",
+     "personal": true,
+     "redactd_type": "CONTACT",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/CtctDtls/EmailAdr",
+     "name": "email",
+     "personal": true,
+     "redactd_type": "CONTACT",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/CtctDtls/EmailPurp",
+     "name": "email purpose",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "<party>/CtctDtls/JobTitl",
+     "name": "job title",
+     "personal": true,
+     "redactd_type": "DEMOGRAPHIC",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/CtctDtls/Rspnsblty",
+     "name": "responsibility",
+     "personal": true,
+     "redactd_type": "DEMOGRAPHIC",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/CtctDtls/Dept",
+     "name": "department",
+     "personal": "ambiguous",
+     "redactd_type": "DEMOGRAPHIC",
+     "tier": "indirect"
+    },
+    {
+     "tag": "<party>/CtctDtls/Othr/Id",
+     "name": "other contact channel id",
+     "personal": true,
+     "redactd_type": "CONTACT",
+     "tier": "direct"
+    },
+    {
+     "tag": "<party>/CtctDtls/PrefrdMtd",
+     "name": "preferred contact method code",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "<acct>/Id/IBAN",
+     "name": "IBAN",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "mod-97 checksum"
+    },
+    {
+     "tag": "<acct>/Id/Othr/Id",
+     "name": "account number (non-IBAN)",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct"
+    },
+    {
+     "tag": "<acct>/Prxy/Id",
+     "name": "account proxy (email, phone, alias)",
+     "personal": true,
+     "redactd_type": "CONTACT",
+     "tier": "direct",
+     "note": "proxy type code in Prxy/Tp; may be a phone or email"
+    },
+    {
+     "tag": "<acct>/Nm",
+     "name": "account name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "often holder's name"
+    },
+    {
+     "tag": "<acct>/Ccy",
+     "name": "account currency",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "<acct>/Tp/Cd",
+     "name": "account type code",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "TaxRmt/Dbtr/TaxId | Tax/Dbtr/TaxId | Cdtr/TaxId",
+     "name": "tax id",
+     "personal": true,
+     "redactd_type": "GOV_ID",
+     "tier": "direct"
+    },
+    {
+     "tag": "TaxRmt/Dbtr/RegnId",
+     "name": "tax registration id",
+     "personal": true,
+     "redactd_type": "GOV_ID",
+     "tier": "direct"
+    },
+    {
+     "tag": "TaxRmt/Dbtr/Authstn/Nm",
+     "name": "tax authorising person name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct"
+    },
+    {
+     "tag": "GrnshmtRmt/Grnshee",
+     "name": "garnishee (party)",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "garnishment remittance; party element"
+    },
+    {
+     "tag": "GrnshmtRmt/MplyeeTermntnInd",
+     "name": "employee termination indicator",
+     "personal": true,
+     "redactd_type": "DEMOGRAPHIC",
+     "tier": "indirect",
+     "note": "boolean but reveals employment status"
+    },
+    {
+     "tag": "GrnshmtRmt/FmlyMdclInsrncInd",
+     "name": "family medical insurance indicator",
+     "personal": "ambiguous",
+     "redactd_type": "HEALTH",
+     "tier": "indirect",
+     "note": "boolean"
+    },
+    {
+     "tag": "RmtInf/Ustrd",
+     "name": "unstructured remittance information",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist"
+    },
+    {
+     "tag": "RmtInf/Strd/CdtrRefInf/Ref",
+     "name": "creditor reference (QR/ISO 11649 RF)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "structured reference with checksum; reference, not identity"
+    },
+    {
+     "tag": "RmtInf/Strd/RfrdDocInf/Nb",
+     "name": "referred document (invoice) number",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "RmtInf/Strd/AddtlRmtInf",
+     "name": "additional remittance info",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist"
+    },
+    {
+     "tag": "NtryDtls/TxDtls/AddtlTxInf | Ntry/AddtlNtryInf",
+     "name": "additional entry/transaction info (camt)",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist; banks often put counterparty name here"
+    },
+    {
+     "tag": "Purp/Prtry | InstrForCdtrAgt/InstrInf | InstrForDbtrAgt",
+     "name": "proprietary purpose / instructions to agent",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist"
+    },
+    {
+     "tag": "RgltryRptg/Dtls/Inf",
+     "name": "regulatory reporting info",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist"
+    },
+    {
+     "tag": "<agent>/FinInstnId/BICFI",
+     "name": "agent BIC",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "TAXONOMY CONFLICT: spec = bank identifier (not personal), but bench/taxonomy.py maps swift_bic to FIN_ID direct, so gold may label it. Owner decision; until then keep redacting (recall-first)"
+    },
+    {
+     "tag": "<agent>/FinInstnId/ClrSysMmbId/MmbId",
+     "name": "clearing member id",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "bank sort code / IID"
+    },
+    {
+     "tag": "<agent>/FinInstnId/LEI",
+     "name": "agent LEI",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "<agent>/FinInstnId/Nm",
+     "name": "bank name",
+     "personal": false,
+     "redactd_type": "ORG",
+     "tier": "indirect",
+     "note": "a bank, not a person; gold may label it company (ORG, indirect). Must never be typed NAME (direct): the iso20022_name rule currently does that"
+    },
+    {
+     "tag": "<agent>/FinInstnId/PstlAdr/*",
+     "name": "bank address",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "a bank branch address; the iso20022_address rule currently redacts it as ADDRESS (direct)"
+    },
+    {
+     "tag": "<agent>/BrnchId/Id",
+     "name": "branch id",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "GrpHdr/MsgId",
+     "name": "message id",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "reference"
+    },
+    {
+     "tag": "PmtInf/PmtInfId",
+     "name": "payment information id",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "PmtId/InstrId",
+     "name": "instruction id",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "PmtId/EndToEndId",
+     "name": "end-to-end id",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "set by the debtor; occasionally a customer/invoice number; NOTPROVIDED common"
+    },
+    {
+     "tag": "PmtId/TxId",
+     "name": "transaction id",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "PmtId/UETR",
+     "name": "UETR (UUIDv4)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "a UUID; not personal; must not be tagged as device id"
+    },
+    {
+     "tag": "PmtId/ClrSysRef",
+     "name": "clearing system reference",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "Ntry/NtryRef | Ntry/AcctSvcrRef | Refs/AcctSvcrRef | Refs/MsgId",
+     "name": "statement entry refs (camt)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "Refs/MndtId",
+     "name": "mandate id",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "SEPA direct debit mandate reference; ties to a person's mandate"
+    },
+    {
+     "tag": "CdtrSchmeId/Id/PrvtId/Othr/Id",
+     "name": "creditor scheme id (SEPA CI)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "creditor (merchant) identifier; element not in the opened SIX docs (pain.008 direct debit); UNVERIFIED here"
+    },
+    {
+     "tag": "Stmt/Id | Ntfctn/Id | Rpt/Id",
+     "name": "statement/report id",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "Stmt/ElctrncSeqNb | LglSeqNb",
+     "name": "sequence number",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "GrpHdr/CreDtTm | Stmt/CreDtTm",
+     "name": "creation timestamp",
+     "personal": "ambiguous",
+     "redactd_type": "DATE",
+     "tier": "indirect",
+     "note": "message metadata; DATE is indirect; policy decision whether to keep"
+    },
+    {
+     "tag": "PmtInf/ReqdExctnDt/Dt | IntrBkSttlmDt | Ntry/BookgDt/Dt | Ntry/ValDt/Dt | FrDtTm | ToDtTm",
+     "name": "execution / settlement / booking / value dates",
+     "personal": "ambiguous",
+     "redactd_type": "DATE",
+     "tier": "indirect",
+     "note": "transaction dates; indirect only"
+    }
+   ],
+   "never_redact": [
+    "GrpHdr/NbOfTxs",
+    "GrpHdr/CtrlSum",
+    "PmtInf/NbOfTxs",
+    "PmtInf/CtrlSum",
+    "Amt/InstdAmt (and @Ccy)",
+    "IntrBkSttlmAmt (and @Ccy)",
+    "EqvtAmt/Amt",
+    "Amt (camt)",
+    "Bal/Amt",
+    "TxsSummry/*/Sum",
+    "TxsSummry/*/NbOfNtries",
+    "Ntry/Amt",
+    "AmtDtls/*",
+    "@Ccy attribute, Ccy, CcyOfTrf, SrcCcy, TrgtCcy, UnitCcy",
+    "XchgRate",
+    "XchgRateInf/*",
+    "CdtDbtInd",
+    "Bal/Tp/CdOrPrtry/Cd (OPBD, CLBD, ITBD...)",
+    "Sts / RvslInd / BtchBookg",
+    "PmtMtd (TRF, CHK, TRA)",
+    "PmtTpInf/SvcLvl/Cd (SEPA, NURG...)",
+    "PmtTpInf/LclInstrm/Cd|Prtry",
+    "PmtTpInf/CtgyPurp/Cd",
+    "PmtTpInf/InstrPrty",
+    "Purp/Cd",
+    "ChrgBr (DEBT, CRED, SHAR, SLEV)",
+    "ChrgsInf/Amt",
+    "BkTxCd/Domn/Cd|Fmly/Cd|SubFmlyCd",
+    "BkTxCd/Prtry",
+    "SttlmInf/SttlmMtd (CLRG, INDA, INGA)",
+    "SttlmInf/ClrSys/Cd",
+    "RgltryRptg/Dtls/Cd",
+    "RgltryRptg/Dtls/Amt",
+    "CdtNoteAmt/DuePyblAmt/RmtdAmt/DscntApldAmt",
+    "Tp/CdOrPrtry/Cd (document type codes: CINV, CREN, SCOR)",
+    "<party>/Id/PrvtId/Othr/SchmeNm/Cd",
+    "Ctry when inside an <agent> address",
+    "@xmlns and xsi:schemaLocation URLs (urn:iso:std:iso:20022:tech:xsd:...)"
+   ]
+  },
+  {
+   "id": "swift_mt103",
+   "messages": [
+    "MT103"
+   ],
+   "sources": [
+    {
+     "url": "https://www.paiementor.com/swift-mt103-format-specifications/",
+     "what": "MT103 field table",
+     "official": "NOT official: third-party summary stating it follows the SWIFT Category 1 Message Reference Guide. swift.com MyStandards blocked automated fetch (403)."
+    }
+   ],
+   "fields": [
+    {
+     "tag": ":50A:/:50F:/:50K: line 1 (/account)",
+     "name": "ordering customer account",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "after leading slash; IBAN or local account"
+    },
+    {
+     "tag": ":50F: 1/ 2/ 3/ name+address lines",
+     "name": "ordering customer name/address (numbered)",
+     "personal": true,
+     "redactd_type": "NAME|ADDRESS",
+     "tier": "direct",
+     "note": "50F line codes (1/ name, 2/ address, 3/ country+town, 4/ DOB, 5/ place of birth, 6/ customer id, 7/ national id, 8/ additional info) are from SWIFT usage knowledge: NOT on the page opened; UNVERIFIED"
+    },
+    {
+     "tag": ":50F: 4/",
+     "name": "ordering customer date of birth",
+     "personal": true,
+     "redactd_type": "DATE",
+     "tier": "direct",
+     "note": "date_of_birth; 50F code 4 (UNVERIFIED, see above)"
+    },
+    {
+     "tag": ":50F: 6/ 7/",
+     "name": "customer identification / national identity number",
+     "personal": true,
+     "redactd_type": "GOV_ID",
+     "tier": "direct"
+    },
+    {
+     "tag": ":50K: lines 2-5",
+     "name": "ordering customer name and address (free lines)",
+     "personal": true,
+     "redactd_type": "NAME|ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": ":50A: BIC",
+     "name": "ordering customer identifier code (BIC of a corporate)",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "BIC of the customer; org"
+    },
+    {
+     "tag": ":59:/:59A:/:59F: line 1 (/account)",
+     "name": "beneficiary account",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct"
+    },
+    {
+     "tag": ":59:/:59F: lines 2-5",
+     "name": "beneficiary name and address",
+     "personal": true,
+     "redactd_type": "NAME|ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": ":70:",
+     "name": "remittance information",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist; codes /INV/ /RFB/ /ROC/ prefix refs"
+    },
+    {
+     "tag": ":72:",
+     "name": "sender to receiver information",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist; /ACC/ /INS/ /BNF/ codes; can name a person"
+    },
+    {
+     "tag": ":77B:",
+     "name": "regulatory reporting",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist; /ORDERRES/ /BENEFRES/ + country"
+    },
+    {
+     "tag": ":77T:",
+     "name": "envelope contents (MT103 REMIT)",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist"
+    },
+    {
+     "tag": ":20:",
+     "name": "sender's reference",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "reference"
+    },
+    {
+     "tag": ":13C:",
+     "name": "time indication",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":23B:",
+     "name": "bank operation code (CRED, SPAY...)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":23E:",
+     "name": "instruction code (CHQB, PHOB, TELB...)",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "code; PHOB/TELB may carry a phone number after the slash"
+    },
+    {
+     "tag": ":26T:",
+     "name": "transaction type code",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":32A:",
+     "name": "value date / currency / interbank settled amount",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "YYMMDD+CCY+amount; the date is a transaction date, keep"
+    },
+    {
+     "tag": ":33B:",
+     "name": "currency / instructed amount",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":36:",
+     "name": "exchange rate",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":71A:",
+     "name": "details of charges (BEN/OUR/SHA)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":71F:",
+     "name": "sender's charges",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":71G:",
+     "name": "receiver's charges",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":51A:",
+     "name": "sending institution",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "bank BIC: see taxonomy_conflicts"
+    },
+    {
+     "tag": ":52A:/:52D:",
+     "name": "ordering institution",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "bank BIC (taxonomy conflict); 52D name/address lines are a bank: not NAME"
+    },
+    {
+     "tag": ":53a: :54a: :55a: :56a: :57a:",
+     "name": "correspondent / intermediary / account-with institution",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "bank BICs and bank nostro accounts (taxonomy conflict); D-option name/address lines are banks: not NAME/ADDRESS"
+    },
+    {
+     "tag": "{1:} {2:} {3:} headers incl. {121:} UETR",
+     "name": "block headers, LT address, UETR",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    }
+   ],
+   "never_redact": [
+    ":20:",
+    ":13C:",
+    ":23B:",
+    ":26T:",
+    ":32A:",
+    ":33B:",
+    ":36:",
+    ":71A:",
+    ":71F:",
+    ":71G:",
+    "{1:}/{2:}/{3:} block structure, message type, UETR"
+   ]
+  },
+  {
+   "id": "swift_mt940",
+   "messages": [
+    "MT940"
+   ],
+   "sources": [
+    {
+     "url": "https://www.paiementor.com/swift-mt940-format-specifications/",
+     "what": "MT940 field table",
+     "official": "NOT official: third-party summary (see MT103 note)."
+    }
+   ],
+   "fields": [
+    {
+     "tag": ":25:/:25P:",
+     "name": "account identification",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "25P adds the account owner's BIC"
+    },
+    {
+     "tag": ":86:",
+     "name": "information to account owner",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist; per-line counterparty name/IBAN/purpose; bank-specific subfields (?20-?29 purpose, ?30 BLZ, ?31 account, ?32-?33 name in German DFU/GVC format, UNVERIFIED)"
+    },
+    {
+     "tag": ":86: ?31",
+     "name": "counterparty account (German GVC subfield)",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "bank-specific German DFU/GVC convention; UNVERIFIED (not on the page opened)"
+    },
+    {
+     "tag": ":86: ?32 ?33",
+     "name": "counterparty name (German GVC subfield)",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "bank-specific"
+    },
+    {
+     "tag": ":61: subfield 7-8 (reference for account owner // account servicing institution's reference)",
+     "name": "statement line references",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "reference; may hold a customer ref"
+    },
+    {
+     "tag": ":61: subfield 9",
+     "name": "supplementary details",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist"
+    },
+    {
+     "tag": ":20:",
+     "name": "transaction reference number",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":21:",
+     "name": "related reference",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":28C:",
+     "name": "statement / sequence number",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":60F:/:60M:",
+     "name": "opening balance (D/C, date, ccy, amount)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":61: subfields 1-6",
+     "name": "value date, entry date, D/C mark, funds code, amount, transaction type id code (Nxxx/Fxxx/Sxxx)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":62F:/:62M:",
+     "name": "closing balance",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":64:",
+     "name": "closing available balance",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": ":65:",
+     "name": "forward available balance",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    }
+   ],
+   "never_redact": [
+    ":20:",
+    ":21:",
+    ":28C:",
+    ":60F:",
+    ":60M:",
+    ":61: date/mark/amount/type code",
+    ":62F:",
+    ":62M:",
+    ":64:",
+    ":65:"
+   ]
+  },
+  {
+   "id": "fix",
+   "messages": [
+    "NewOrderSingle(D)",
+    "ExecutionReport(8)",
+    "AllocationInstruction(J)",
+    "TradeCaptureReport(AE)",
+    "Confirmation(AK)"
+   ],
+   "sources": [
+    {
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/",
+     "what": "FIX Trading Community Orchimate, FIX.Latest field pages; one page opened per tag listed (url pattern in field 'url')",
+     "official": "official FIX Trading Community repository browser"
+    }
+   ],
+   "fields": [
+    {
+     "tag": "1=",
+     "name": "Account",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "account mnemonic; often a client account number",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag1.html"
+    },
+    {
+     "tag": "79=",
+     "name": "AllocAccount",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag79.html"
+    },
+    {
+     "tag": "448=",
+     "name": "PartyID",
+     "personal": "ambiguous",
+     "redactd_type": "NAME|FIN_ID|GOV_ID",
+     "tier": "direct",
+     "note": "type depends on PartyIDSource 447 and PartyRole 452: role 3 ClientID, 11 OrderOriginationTrader, 12 ExecutingTrader, 24 CustomerAccount, 36 EnteringTrader -> personal; roles 1 ExecutingFirm, 4 ClearingFirm, 13 OrderOriginationFirm, 17 ContraFirm -> firm (not personal). PartyIDSource 447: D proprietary, B BIC, N LEI, C generally accepted market participant id, J tax id (-> GOV_ID). Role and source codes verified on the FIX.Latest PartyRole / PartyIDSource code-set panes",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag448.html"
+    },
+    {
+     "tag": "523=",
+     "name": "PartySubID",
+     "personal": "ambiguous",
+     "redactd_type": "NAME|CONTACT|ADDRESS",
+     "tier": "direct",
+     "note": "type from PartySubIDType 803 (verified on code-set pane): 2 Person -> NAME, 6 Postal address -> ADDRESS, 7 Phone, 8 Email -> CONTACT, 9 Contact name -> NAME, 10 Securities account number -> FIN_ID are personal; 3 System and 5 Full legal name of firm are not",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag523.html"
+    },
+    {
+     "tag": "524=",
+     "name": "NestedPartyID",
+     "personal": "ambiguous",
+     "redactd_type": "NAME|FIN_ID",
+     "tier": "direct",
+     "note": "same role logic via NestedPartyRole 538",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag524.html"
+    },
+    {
+     "tag": "1691=",
+     "name": "PartyDetailID",
+     "personal": "ambiguous",
+     "redactd_type": "NAME|FIN_ID",
+     "tier": "direct",
+     "note": "same role logic",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag1691.html"
+    },
+    {
+     "tag": "109=",
+     "name": "ClientID",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "deprecated (replaced by Parties); no FIX.Latest page exists, so this row is NOT verified against a page",
+     "url": null
+    },
+    {
+     "tag": "50=",
+     "name": "SenderSubID",
+     "personal": "ambiguous",
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "per FIX.Latest tag 50 page: identifies the originator 'desk, trader, etc.'; a trader id is personal",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag50.html"
+    },
+    {
+     "tag": "57=",
+     "name": "TargetSubID",
+     "personal": "ambiguous",
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "same",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag57.html"
+    },
+    {
+     "tag": "116=",
+     "name": "OnBehalfOfSubID",
+     "personal": "ambiguous",
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "same",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag116.html"
+    },
+    {
+     "tag": "129=",
+     "name": "DeliverToSubID",
+     "personal": "ambiguous",
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "same",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag129.html"
+    },
+    {
+     "tag": "58=",
+     "name": "Text",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag58.html"
+    },
+    {
+     "tag": "49=",
+     "name": "SenderCompID",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "firm id",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag49.html"
+    },
+    {
+     "tag": "56=",
+     "name": "TargetCompID",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "firm id",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag56.html"
+    },
+    {
+     "tag": "115=",
+     "name": "OnBehalfOfCompID",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "firm id",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag115.html"
+    },
+    {
+     "tag": "128=",
+     "name": "DeliverToCompID",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "firm id",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag128.html"
+    },
+    {
+     "tag": "6=",
+     "name": "AvgPx",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag6.html"
+    },
+    {
+     "tag": "11=",
+     "name": "ClOrdID",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag11.html"
+    },
+    {
+     "tag": "15=",
+     "name": "Currency",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag15.html"
+    },
+    {
+     "tag": "17=",
+     "name": "ExecID",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag17.html"
+    },
+    {
+     "tag": "22=",
+     "name": "SecurityIDSource",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag22.html"
+    },
+    {
+     "tag": "31=",
+     "name": "LastPx",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag31.html"
+    },
+    {
+     "tag": "32=",
+     "name": "LastQty",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag32.html"
+    },
+    {
+     "tag": "37=",
+     "name": "OrderID",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag37.html"
+    },
+    {
+     "tag": "38=",
+     "name": "OrderQty",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag38.html"
+    },
+    {
+     "tag": "44=",
+     "name": "Price",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag44.html"
+    },
+    {
+     "tag": "48=",
+     "name": "SecurityID",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "ISIN/CUSIP/SEDOL; instrument, not person",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag48.html"
+    },
+    {
+     "tag": "54=",
+     "name": "Side",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag54.html"
+    },
+    {
+     "tag": "55=",
+     "name": "Symbol",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag55.html"
+    },
+    {
+     "tag": "60=",
+     "name": "TransactTime",
+     "personal": "ambiguous",
+     "redactd_type": "DATE",
+     "tier": "indirect",
+     "note": "transaction timestamp",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag60.html"
+    },
+    {
+     "tag": "64=",
+     "name": "SettlDate",
+     "personal": "ambiguous",
+     "redactd_type": "DATE",
+     "tier": "indirect",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag64.html"
+    },
+    {
+     "tag": "75=",
+     "name": "TradeDate",
+     "personal": "ambiguous",
+     "redactd_type": "DATE",
+     "tier": "indirect",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag75.html"
+    },
+    {
+     "tag": "70=",
+     "name": "AllocID",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag70.html"
+    },
+    {
+     "tag": "80=",
+     "name": "AllocQty",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag80.html"
+    },
+    {
+     "tag": "207=",
+     "name": "SecurityExchange",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag207.html"
+    },
+    {
+     "tag": "354=",
+     "name": "EncodedTextLen",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag354.html"
+    },
+    {
+     "tag": "447=",
+     "name": "PartyIDSource",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "code",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag447.html"
+    },
+    {
+     "tag": "452=",
+     "name": "PartyRole",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "code; decides whether 448 is personal",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag452.html"
+    },
+    {
+     "tag": "467=",
+     "name": "IndividualAllocID",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag467.html"
+    },
+    {
+     "tag": "538=",
+     "name": "NestedPartyRole",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag538.html"
+    },
+    {
+     "tag": "581=",
+     "name": "AccountType",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag581.html"
+    },
+    {
+     "tag": "660=",
+     "name": "AcctIDSource",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag660.html"
+    },
+    {
+     "tag": "661=",
+     "name": "AllocAcctIDSource",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag661.html"
+    },
+    {
+     "tag": "802=",
+     "name": "NoPartySubIDs",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag802.html"
+    },
+    {
+     "tag": "803=",
+     "name": "PartySubIDType",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "code; decides type of 523",
+     "url": "https://fiximate.fixtrading.org/en/FIX.Latest/tag803.html"
+    }
+   ],
+   "never_redact": [
+    "6",
+    "11",
+    "14",
+    "15",
+    "17",
+    "22",
+    "31",
+    "32",
+    "35",
+    "37",
+    "38",
+    "39",
+    "40",
+    "44",
+    "48",
+    "54",
+    "55",
+    "59",
+    "150",
+    "151",
+    "207",
+    "447",
+    "452",
+    "803",
+    "8=BeginString",
+    "9=BodyLength",
+    "10=CheckSum",
+    "34=MsgSeqNum",
+    "52=SendingTime (session metadata)"
+   ],
+   "never_redact_note": "Tags 8, 9, 10, 14, 34, 35, 39, 40, 52, 59, 150, 151 were not opened individually in this pass (standard header/order-status tags); the rest have an opened page."
+  },
+  {
+   "id": "nacha_ach",
+   "messages": [
+    "File Header (1)",
+    "Batch Header (5)",
+    "Entry Detail (6)",
+    "Addenda (7)",
+    "Batch Control (8)",
+    "File Control (9)"
+   ],
+   "sources": [
+    {
+     "url": "https://moov-io.github.io/ach/file-structure/",
+     "what": "NACHA record layouts with positions (moov-io ACH docs)",
+     "official": "NOT official: Apache-2.0 open-source library docs reproducing the NACHA layout; nacha.org dev guide refused automated fetch"
+    }
+   ],
+   "fields": [
+    {
+     "tag": "6: Receiving DFI Identification (pos 4-11) + Check Digit (12)",
+     "name": "RDFI routing number",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "taxonomy puts routing under FIN_ID (direct); it identifies a bank, not a person. Recall-first keep; candidate for owner decision"
+    },
+    {
+     "tag": "6: DFI Account Number (13-29)",
+     "name": "receiver account number",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct"
+    },
+    {
+     "tag": "6: Amount (30-39)",
+     "name": "amount in cents",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "6: Individual Identification Number (40-54)",
+     "name": "receiver's id at the originator",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "customer/employee number; for PPD payroll often employee id; may hold SSN in poor practice -> GOV_ID"
+    },
+    {
+     "tag": "6: Individual Name (55-76)",
+     "name": "receiver name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "for CCD/CTX the receiving company name (ORG)"
+    },
+    {
+     "tag": "6: Discretionary Data (77-78)",
+     "name": "ODFI-defined",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "6: Transaction Code (2-3)",
+     "name": "transaction code (22, 27, 32, 37...)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "6: Addenda Record Indicator (79)",
+     "name": "addenda indicator",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "6: Trace Number (80-94)",
+     "name": "trace number",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "ODFI routing prefix + sequence"
+    },
+    {
+     "tag": "7: Payment Related Information (4-83)",
+     "name": "addenda free text / X12 segments",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist"
+    },
+    {
+     "tag": "5: Company Name (5-20)",
+     "name": "originator company name",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "ORG (employer/biller); not personal unless sole proprietor"
+    },
+    {
+     "tag": "5: Company Discretionary Data (21-40)",
+     "name": "company discretionary data",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free"
+    },
+    {
+     "tag": "5: Company Identification (41-50)",
+     "name": "originator id (usually 1+EIN)",
+     "personal": "ambiguous",
+     "redactd_type": "GOV_ID",
+     "tier": "direct",
+     "note": "company EIN; same taxonomy conflict as W-2 box b"
+    },
+    {
+     "tag": "5: Standard Entry Class Code (51-53)",
+     "name": "SEC code (PPD, CCD, WEB...)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "5: Company Entry Description (54-63)",
+     "name": "entry description (PAYROLL...)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "5: Company Descriptive Date / Effective Entry Date",
+     "name": "batch dates",
+     "personal": "ambiguous",
+     "redactd_type": "DATE",
+     "tier": "indirect"
+    },
+    {
+     "tag": "1: Immediate Destination / Origin (routing) and Names",
+     "name": "file header bank routing and names",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "banks / ACH operator; routing = taxonomy conflict; names are banks (ORG), never NAME"
+    },
+    {
+     "tag": "1: File Creation Date/Time, File ID Modifier, Reference Code",
+     "name": "file metadata",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "8/9: control totals, entry hash, counts",
+     "name": "control records",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    }
+   ],
+   "never_redact": [
+    "Record Type Code",
+    "Transaction Code",
+    "Amount",
+    "Trace Number",
+    "SEC code",
+    "Company Entry Description",
+    "Service Class Code",
+    "Entry/Addenda Count",
+    "Entry Hash",
+    "Total Debit/Credit Entry Dollar Amount",
+    "Batch Number",
+    "Block Count",
+    "Blocking Factor",
+    "Format Code",
+    "Record Size"
+   ]
+  },
+  {
+   "id": "irs_w2",
+   "messages": [
+    "Form W-2"
+   ],
+   "sources": [
+    {
+     "url": "https://www.irs.gov/instructions/iw2w3",
+     "what": "General Instructions for Forms W-2 and W-3 (box-by-box section)",
+     "official": "official (IRS)"
+    },
+    {
+     "url": "https://www.irs.gov/pub/irs-pdf/fw2.pdf",
+     "what": "Form W-2 PDF (box labels)",
+     "official": "official (IRS)"
+    }
+   ],
+   "fields": [
+    {
+     "tag": "a",
+     "name": "Employee's social security number (or ITIN)",
+     "personal": true,
+     "redactd_type": "GOV_ID",
+     "tier": "direct"
+    },
+    {
+     "tag": "b",
+     "name": "Employer identification number (EIN)",
+     "personal": "ambiguous",
+     "redactd_type": "GOV_ID",
+     "tier": "direct",
+     "note": "TAXONOMY CONFLICT: an employer tax id (not personal), but taxonomy tax_id -> GOV_ID direct and the gov_keyword rule matches 'ein'. Owner decision; keep redacting until decided"
+    },
+    {
+     "tag": "c",
+     "name": "Employer's name, address and ZIP code",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "ORG; sole-proprietor/household employer name is a person -> ambiguous in household W-2s"
+    },
+    {
+     "tag": "d",
+     "name": "Control number",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "employer internal reference"
+    },
+    {
+     "tag": "e",
+     "name": "Employee's first name, initial, last name, suffix",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct"
+    },
+    {
+     "tag": "f",
+     "name": "Employee's address and ZIP code",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": "1",
+     "name": "Wages, tips, other compensation",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "amount. Salary is not in the coarse taxonomy; keep"
+    },
+    {
+     "tag": "2",
+     "name": "Federal income tax withheld",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "3",
+     "name": "Social security wages",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "4",
+     "name": "Social security tax withheld",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "5",
+     "name": "Medicare wages and tips",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "6",
+     "name": "Medicare tax withheld",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "7",
+     "name": "Social security tips",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "8",
+     "name": "Allocated tips",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "10",
+     "name": "Dependent care benefits",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "11",
+     "name": "Nonqualified plans",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "12a-d",
+     "name": "Codes (A-HH) and amounts",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "code letters + amounts; code W (HSA) / DD (health coverage cost) are amounts, not HEALTH"
+    },
+    {
+     "tag": "13",
+     "name": "Statutory employee / Retirement plan / Third-party sick pay checkboxes",
+     "personal": "ambiguous",
+     "redactd_type": "DEMOGRAPHIC",
+     "tier": "indirect",
+     "note": "checkbox; third-party sick pay reveals sickness only weakly"
+    },
+    {
+     "tag": "14",
+     "name": "Other (employer free entry, e.g. union dues, state disability)",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist"
+    },
+    {
+     "tag": "15",
+     "name": "State / Employer's state ID number",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "2-letter state + employer's state id (org)"
+    },
+    {
+     "tag": "16",
+     "name": "State wages, tips, etc.",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "17",
+     "name": "State income tax",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "18",
+     "name": "Local wages, tips, etc.",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "19",
+     "name": "Local income tax",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "20",
+     "name": "Locality name",
+     "personal": "ambiguous",
+     "redactd_type": "ADDRESS",
+     "tier": "indirect",
+     "note": "city/school district; locates the employee's work/residence"
+    }
+   ],
+   "never_redact": [
+    "boxes 1-12 amounts and 12 code letters",
+    "16-19 amounts",
+    "15 state code",
+    "box labels and form legends",
+    "OMB No. 1545-0029",
+    "tax year"
+   ]
+  },
+  {
+   "id": "irs_1099",
+   "messages": [
+    "1099-NEC",
+    "1099-MISC",
+    "1099-INT"
+   ],
+   "sources": [
+    {
+     "url": "https://www.irs.gov/instructions/i1099mec",
+     "what": "Instructions for Forms 1099-MISC and 1099-NEC",
+     "official": "official (IRS)"
+    },
+    {
+     "url": "https://www.irs.gov/instructions/i1099int",
+     "what": "Instructions for Forms 1099-INT and 1099-OID",
+     "official": "official (IRS)"
+    }
+   ],
+   "fields": [
+    {
+     "tag": "PAYER'S name, street address, city, state, ZIP, phone",
+     "name": "payer block",
+     "personal": "ambiguous",
+     "redactd_type": "ORG|ADDRESS|CONTACT",
+     "tier": null,
+     "note": "usually a business (not personal); an individual payer is possible"
+    },
+    {
+     "tag": "PAYER'S TIN",
+     "name": "payer TIN",
+     "personal": "ambiguous",
+     "redactd_type": "GOV_ID",
+     "tier": "direct",
+     "note": "EIN for businesses (not personal); SSN when payer is an individual"
+    },
+    {
+     "tag": "RECIPIENT'S TIN",
+     "name": "recipient TIN (SSN/ITIN/EIN; may be truncated ***-**-1234)",
+     "personal": true,
+     "redactd_type": "GOV_ID",
+     "tier": "direct",
+     "note": "truncated form still a GOV_ID span (recall-first)"
+    },
+    {
+     "tag": "RECIPIENT'S name",
+     "name": "recipient name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct"
+    },
+    {
+     "tag": "Street address (including apt. no.)",
+     "name": "recipient street",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": "City or town, state or province, country, and ZIP",
+     "name": "recipient city/state/ZIP",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "Account number (see instructions)",
+     "name": "account number",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct"
+    },
+    {
+     "tag": "2nd TIN not.",
+     "name": "checkbox",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "FATCA filing requirement",
+     "name": "checkbox",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "1099-NEC 1a / 1099-MISC 1-15 / 1099-INT 1-13",
+     "name": "amount boxes",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "amounts; MISC box 13b/1099-NEC 1c TTOC code reveals tipped occupation -> DEMOGRAPHIC (indirect)"
+    },
+    {
+     "tag": "1099-INT 1 Payer's RTN",
+     "name": "payer routing number (optional)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "bank routing of payer"
+    },
+    {
+     "tag": "1099-INT 14",
+     "name": "tax-exempt and tax credit bond CUSIP no.",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "instrument id"
+    },
+    {
+     "tag": "State tax withheld / State/Payer's state no. / State income",
+     "name": "state boxes",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "state code + payer's state id (org) + amounts"
+    }
+   ],
+   "never_redact": [
+    "all numbered amount boxes",
+    "CUSIP numbers",
+    "state codes",
+    "OMB No. 1545-0116 / 1545-0112",
+    "form legends",
+    "tax year"
+   ]
+  },
+  {
+   "id": "un_edifact",
+   "messages": [
+    "ORDERS",
+    "INVOIC",
+    "DESADV",
+    "PAYMUL",
+    "BANSTA"
+   ],
+   "sources": [
+    {
+     "url": "https://www.edifactory.de/edifact/directory/D16B/segment/NAD",
+     "what": "D16B segment NAD",
+     "official": "NOT official: B2B Integration GmbH directory mirror; unece.org refused automated fetch (403); truugo.com behind CAPTCHA"
+    },
+    {
+     "url": "https://www.edifactory.de/edifact/directory/D16B/segment/UNB",
+     "what": "D16B segment UNB",
+     "official": "NOT official: B2B Integration GmbH directory mirror; unece.org refused automated fetch (403); truugo.com behind CAPTCHA"
+    },
+    {
+     "url": "https://www.edifactory.de/edifact/directory/D16B/segment/COM",
+     "what": "D16B segment COM",
+     "official": "NOT official: B2B Integration GmbH directory mirror; unece.org refused automated fetch (403); truugo.com behind CAPTCHA"
+    },
+    {
+     "url": "https://www.edifactory.de/edifact/directory/D16B/segment/CTA",
+     "what": "D16B segment CTA",
+     "official": "NOT official: B2B Integration GmbH directory mirror; unece.org refused automated fetch (403); truugo.com behind CAPTCHA"
+    },
+    {
+     "url": "https://www.edifactory.de/edifact/directory/D16B/segment/FII",
+     "what": "D16B segment FII",
+     "official": "NOT official: B2B Integration GmbH directory mirror; unece.org refused automated fetch (403); truugo.com behind CAPTCHA"
+    }
+   ],
+   "dev_data_note": "Only 2 docs in eval_gretel_fin contain EDIFACT (counted segment tags only): UNB, UNH, BGM, DTM+137, NAD+SU/BY/SH, LIN, RFF+ON/DT, UNS, UNT, UNZ. No EDIFACT in eval_nemotron_fin or dev_nemotron_fin_structured.",
+   "fields": [
+    {
+     "tag": "NAD C082/3039",
+     "name": "party identifier (GLN, buyer/supplier no.)",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "GLN of a company (not personal) or customer number of a person; depends on 3035 qualifier"
+    },
+    {
+     "tag": "NAD C058/3124",
+     "name": "name and address lines (unstructured)",
+     "personal": true,
+     "redactd_type": "NAME|ADDRESS",
+     "tier": "direct",
+     "note": "for NAD+BY/SU/SH/DP/IV this is usually a company (ORG); personal when consignee is a consumer"
+    },
+    {
+     "tag": "NAD C080/3036",
+     "name": "party name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "same org-vs-person caveat"
+    },
+    {
+     "tag": "NAD C059/3042",
+     "name": "street and number / PO box",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct"
+    },
+    {
+     "tag": "NAD 3164",
+     "name": "city name",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "NAD C819/3229|3228",
+     "name": "country subdivision",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "NAD 3251",
+     "name": "postal identification code",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect"
+    },
+    {
+     "tag": "NAD 3207",
+     "name": "country identifier",
+     "personal": "ambiguous",
+     "redactd_type": "ADDRESS",
+     "tier": "indirect",
+     "note": "ISO 3166 code"
+    },
+    {
+     "tag": "NAD 3035",
+     "name": "party function code qualifier (BY, SU, SH, DP, IV...)",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "CTA C056/3412",
+     "name": "contact name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct"
+    },
+    {
+     "tag": "CTA C056/3413",
+     "name": "contact identifier",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct"
+    },
+    {
+     "tag": "COM C076/3148",
+     "name": "communication address (phone/email/fax)",
+     "personal": true,
+     "redactd_type": "CONTACT",
+     "tier": "direct",
+     "note": "3155 code TE/EM/FX says which"
+    },
+    {
+     "tag": "FII C078/3194",
+     "name": "account holder identifier (account number)",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct"
+    },
+    {
+     "tag": "FII C078/3192",
+     "name": "account holder name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct"
+    },
+    {
+     "tag": "FII C088/3433|3434|3432|3436",
+     "name": "institution code/branch/name/location",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "bank"
+    },
+    {
+     "tag": "UNB S002/0004, S003/0010",
+     "name": "interchange sender / recipient id",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "GLN/DUNS of trading partners; org"
+    },
+    {
+     "tag": "UNB S004",
+     "name": "date/time of preparation",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "UNB 0020, UNH 0062, UNT, UNZ",
+     "name": "control references and counts",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "UNB S005/0022",
+     "name": "recipient reference/password",
+     "personal": "ambiguous",
+     "redactd_type": "SECRET",
+     "tier": "direct",
+     "note": "interchange password field; rarely used"
+    },
+    {
+     "tag": "FTX C108/4440",
+     "name": "free text",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist"
+    }
+   ],
+   "never_redact": [
+    "UNA",
+    "UNB syntax id / control ref",
+    "UNH message type (ORDERS:D:96A:UN)",
+    "BGM document code",
+    "DTM qualifier and value (document dates)",
+    "LIN item no. / EAN",
+    "QTY",
+    "PRI",
+    "MOA (monetary amount)",
+    "CUX (currency)",
+    "TAX rate",
+    "RFF qualifier (ON, DQ, IV) and order/invoice numbers",
+    "UNS",
+    "CNT",
+    "UNT",
+    "UNZ",
+    "NAD 3035 qualifiers"
+   ]
+  },
+  {
+   "id": "tabular_columns",
+   "messages": [
+    "CSV/XLSX headers",
+    "JSON keys"
+   ],
+   "sources": [
+    {
+     "url": "https://docs.stripe.com/api/customers/object",
+     "what": "Stripe Customer object attributes",
+     "official": "official vendor API reference"
+    },
+    {
+     "url": "https://plaid.com/docs/api/products/transactions/",
+     "what": "Plaid Transactions object fields",
+     "official": "official vendor API reference"
+    },
+    {
+     "url": "(none)",
+     "what": "HR / payroll lexicon below is compiled from common practice, not from one published spec; treat as heuristics",
+     "official": "UNVERIFIED lexicon"
+    }
+   ],
+   "match": "case-insensitive; normalise separators (space, -, _, camelCase -> snake_case); exact or suffix match on the normalised header",
+   "fields": [
+    {
+     "tag": "name | full_name | customer_name | employee_name | account_holder | account_owner (Plaid) | payee | payer | by_order_of (Plaid payment_meta)",
+     "name": "person name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct",
+     "note": "Plaid payment_meta payee/payer/by_order_of are documented as not currently populated"
+    },
+    {
+     "tag": "first_name | given_name | last_name | surname | family_name | middle_name | maiden_name",
+     "name": "name parts",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct"
+    },
+    {
+     "tag": "username | user_name | login | handle",
+     "name": "user name",
+     "personal": true,
+     "redactd_type": "NAME",
+     "tier": "direct"
+    },
+    {
+     "tag": "email | email_address | e_mail | work_email | personal_email",
+     "name": "email",
+     "personal": true,
+     "redactd_type": "CONTACT",
+     "tier": "direct",
+     "note": "Stripe customer.email"
+    },
+    {
+     "tag": "phone | phone_number | mobile | cell | telephone | fax",
+     "name": "phone",
+     "personal": true,
+     "redactd_type": "CONTACT",
+     "tier": "direct",
+     "note": "Stripe customer.phone"
+    },
+    {
+     "tag": "address | address_line1 | line1 | line2 | street | street_address | shipping.address",
+     "name": "street",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "direct",
+     "note": "Stripe customer.address{line1,line2,city,state,postal_code,country}, customer.shipping"
+    },
+    {
+     "tag": "city | town | state | province | region | county | postal_code | postcode | zip | zip_code | country",
+     "name": "locality",
+     "personal": true,
+     "redactd_type": "ADDRESS",
+     "tier": "indirect",
+     "note": "Plaid location.{city,region,postal_code,country} describe the MERCHANT location -> not personal in that context"
+    },
+    {
+     "tag": "lat | lon | latitude | longitude",
+     "name": "coordinates",
+     "personal": "ambiguous",
+     "redactd_type": "ADDRESS",
+     "tier": "direct",
+     "note": "taxonomy: coordinate is direct. Plaid location.lat/lon = merchant location (not personal)"
+    },
+    {
+     "tag": "dob | date_of_birth | birth_date | birthdate",
+     "name": "date of birth",
+     "personal": true,
+     "redactd_type": "DATE",
+     "tier": "direct"
+    },
+    {
+     "tag": "ssn | social_security_number | sin | nino | national_insurance | national_id | tax_id | tin | itin | passport | passport_number | driver_license | dl_number",
+     "name": "government id",
+     "personal": true,
+     "redactd_type": "GOV_ID",
+     "tier": "direct",
+     "note": "Stripe customer.tax_ids holds tax ids of the customer"
+    },
+    {
+     "tag": "account_number | acct_no | iban | bank_account | routing_number | aba | sort_code | bic | swift | card_number | pan | cvv | cvc | expiry | pin",
+     "name": "financial id",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "bic/swift/routing identify a bank; taxonomy keeps them FIN_ID"
+    },
+    {
+     "tag": "customer_id | client_id | employee_id | emp_id | staff_id | member_id | payroll_id | badge_id",
+     "name": "internal person id",
+     "personal": true,
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "Stripe customer.id (cus_...) is a platform id of a person; treat as FIN_ID (customer_id)"
+    },
+    {
+     "tag": "account_id | transaction_id | pending_transaction_id (Plaid)",
+     "name": "platform record ids",
+     "personal": "ambiguous",
+     "redactd_type": "FIN_ID",
+     "tier": "direct",
+     "note": "opaque random ids; account_id is the user's linked account -> keep redacting; transaction_id not personal"
+    },
+    {
+     "tag": "ip | ip_address | mac | device_id | user_agent | cookie | session_id",
+     "name": "network/device",
+     "personal": true,
+     "redactd_type": "NETWORK",
+     "tier": "direct"
+    },
+    {
+     "tag": "password | passwd | api_key | secret | token | access_token",
+     "name": "secret",
+     "personal": true,
+     "redactd_type": "SECRET",
+     "tier": "direct"
+    },
+    {
+     "tag": "gender | sex | race | ethnicity | religion | marital_status | nationality | language | preferred_locales (Stripe)",
+     "name": "demographic",
+     "personal": true,
+     "redactd_type": "DEMOGRAPHIC",
+     "tier": "indirect",
+     "note": "Stripe preferred_locales = language"
+    },
+    {
+     "tag": "age",
+     "name": "age",
+     "personal": true,
+     "redactd_type": "DEMOGRAPHIC",
+     "tier": "indirect"
+    },
+    {
+     "tag": "job_title | title | position | occupation | department | grade | employment_status | employment_type | hire_date | termination_date",
+     "name": "employment",
+     "personal": true,
+     "redactd_type": "DEMOGRAPHIC",
+     "tier": "indirect",
+     "note": "hire/termination dates are DATE indirect"
+    },
+    {
+     "tag": "diagnosis | condition | medication | disability | sick_leave_reason | blood_type",
+     "name": "health",
+     "personal": true,
+     "redactd_type": "HEALTH",
+     "tier": "indirect"
+    },
+    {
+     "tag": "employer | company | company_name | merchant_name | merchant (Plaid) | counterparties[].name (Plaid)",
+     "name": "organisation",
+     "personal": "ambiguous",
+     "redactd_type": "ORG",
+     "tier": "indirect",
+     "note": "Plaid merchant_name/counterparties are merchants, not the user"
+    },
+    {
+     "tag": "description | memo | notes | comment | original_description (Plaid) | narrative | reference_text | metadata (Stripe)",
+     "name": "free text",
+     "personal": "ambiguous",
+     "redactd_type": null,
+     "tier": null,
+     "note": "free text: route to the model, never whitelist"
+    },
+    {
+     "tag": "date | transaction_date | posted_date | authorized_date (Plaid) | created (Stripe) | value_date | booking_date",
+     "name": "transaction dates",
+     "personal": "ambiguous",
+     "redactd_type": "DATE",
+     "tier": "indirect"
+    },
+    {
+     "tag": "amount | balance | salary | base_salary | bonus | gross_pay | net_pay | tax | withholding | fee | price | quantity | rate | exchange_rate",
+     "name": "amounts",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "salary is sensitive but not a redactd type; keep unless policy changes"
+    },
+    {
+     "tag": "currency | iso_currency_code | unofficial_currency_code (Plaid) | ccy",
+     "name": "currency",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "category | personal_finance_category | payment_channel | transaction_type | status | type | code | mcc | sec_code | livemode | delinquent | tax_exempt (Stripe)",
+     "name": "codes/flags",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    },
+    {
+     "tag": "check_number | reference_number (Plaid payment_meta) | invoice_number | invoice_prefix (Stripe) | order_id | trace_number",
+     "name": "references",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "references; not personal"
+    },
+    {
+     "tag": "website | logo_url (Plaid)",
+     "name": "merchant url",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null,
+     "note": "merchant website; a URL is CONTACT only when it is a person's"
+    },
+    {
+     "tag": "store_number (Plaid)",
+     "name": "merchant store number",
+     "personal": false,
+     "redactd_type": null,
+     "tier": null
+    }
+   ],
+   "never_redact": [
+    "amount",
+    "balance",
+    "currency",
+    "iso_currency_code",
+    "category",
+    "personal_finance_category",
+    "payment_channel",
+    "status",
+    "type",
+    "mcc",
+    "quantity",
+    "price",
+    "rate",
+    "fee",
+    "check_number",
+    "invoice_number",
+    "order_id",
+    "livemode"
+   ]
+  }
+ ]
+}
