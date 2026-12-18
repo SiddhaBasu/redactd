@@ -12,11 +12,11 @@ A trap counts as hit when any of its characters are covered.
 
 ## Results, 18 Dec 2026 (live API, Presidio 3.8.21)
 
-| | Must-redact items caught (of 119) | Traps hit (of 63) | Other false-positive spans |
+| | Must-redact items caught (of 119) | Traps hit (of 63) | False-positive spans (traps included) |
 |---|---:|---:|---:|
 | Presidio (default) | 69 (58%) | 12 | 15 |
 | redactd Standard | 117 (98%) | 45 | 75 |
 | redactd Thorough | 117 (98%) | 48 | 80 |
 
-"Other false-positive spans" counts every span that overlaps no must-redact item and no judgement call.
+"False-positive spans" counts every span that overlaps no must-redact item and no judgement call.
 This is a small hand-built set written to be hard, not a benchmark; see `bench/out/report.md` for those.
