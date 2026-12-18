@@ -241,3 +241,8 @@ Mentions grouped by exact string within a document (TAB-style lower bound; no co
   a lower bound on how strict a TAB-style entity metric would be.
 - Gold policy: `research/data/DATASHEET.md`. Baseline code = program branch at 41218a8; models from
   `scripts/fetch_models.sh`. This container's int8 maths may differ slightly from CI.
+
+## Structured-payments pack (H4)
+
+Per-role numbers (party / institution, scored with all gold and with party-only gold) for `heldout_payments_struct`
+are in `research/evals/baseline_heldout_payments_struct.md`. Run once, before any change; never tune on it.

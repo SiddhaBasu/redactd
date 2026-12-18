@@ -14,6 +14,8 @@
 | dev_finance_hard | dev | finance | 200 | our generator `data/tools/gen_finance_hard.py`, seed 20261221 (v2 hard) | Apache-2.0 (ours) | data/eval/ |
 | heldout_work_hard | held-out | work | 200 | separate generator, seed 9047113 (v2 hard) | Apache-2.0 (ours) | claude/research-heldout only |
 | heldout_finance_hard | held-out | finance | 200 | separate generator, seed 3316580 (v2 hard) | Apache-2.0 (ours) | claude/research-heldout only |
+| dev_payments_struct | dev | finance (structured payments) | 200 | our generator `data/tools/gen_payments_struct.py`, seed 20261222 (H4; every span has a `role`) | Apache-2.0 (ours) | claude/research-data |
+| heldout_payments_struct | held-out | finance (structured payments) | 200 | `data/tools/heldout/gen_payments_struct_ho.py`, seed 4471209 (H4) | Apache-2.0 (ours) | claude/research-heldout only |
 | (other held-out sets) | held-out | – | – | listed in research/README.md | – | never opened by experimenters |
 
 ## Synthetic work and finance evaluation sets (data engineer, Dec 2026)
@@ -532,3 +534,53 @@ Metadata only; ids, text and spans verified byte-identical before/after; no held
 - Held-out eval_nemotron_fin_structured: 7 duplicate ids renamed `__dupN` with the supervisor's approval, using
   `data/tools/dedupe_ids.py --ids-only` (never compares or prints text); text, spans, other fields and line order verified
   identical by script; the file is byte-identical to the copy on claude/research-data. Dev-set renames are on claude/research-data.
+
+## Structured-payments pack for H4 (data engineer, 18 Dec 2026)
+
+Built for H4 (structure-aware parsing) from the Scout's field dictionary (`research/data/field_dictionary.json`,
+`research/briefs/B10-field-dictionary.md`). Templates and seeded random values only; no LLM, no real or scraped data.
+
+| Set | Role | Branch | Docs | Seed | Generator |
+|---|---|---|---:|---:|---|
+| `dev_payments_struct` | dev | claude/research-data | 200 | 20261222 | `data/tools/gen_payments_struct.py` (+ `synth_struct.py`) |
+| `heldout_payments_struct` | **held-out** | claude/research-heldout only | 200 | 4471209 | `data/tools/heldout/gen_payments_struct_ho.py` |
+
+**Formats (doc_type, dev count):** ISO 20022 `iso20022_pain001` (18), `iso20022_pacs008` (16), `iso20022_camt053` (14),
+`iso20022_camt054` (10); SWIFT `swift_mt103` (18), `swift_mt940` (14); FIX `fix_execution_report` (10),
+`fix_allocation` (8); `nacha_ach` (14); UN/EDIFACT `edifact_invoic` (8), `edifact_paymul` (8) with NAD/CTA/COM/FII;
+`tax_w2` (12), `tax_1099` (12); `csv_payroll` (10), `csv_vendor_master` (8), `json_bank_transactions` (10),
+`json_hr_record` (10). The held-out twin has the same families (FIX split 8 / 5 / 5 with a held-out-only
+`fix_trade_capture`) but different templates: other message versions, a Dutch `/TRTP/` MT940 :86:, FIX 4.2 / FIXT
+headers, EDIFACT D.01B, a box-style W-2, a UK/US payroll CSV with other columns, Stripe-style customer JSON, a
+workers-API-style HR JSON, other remittance wording; other half of every value pool (people, companies, streets,
+cities, banks, EU addresses). Gold-value overlap between the twins: 0 apart from two 1-2 digit ISO `BldgNb` values.
+
+**The `role` key.** Every gold span has `"role": "party"` or `"role": "institution"`, from the field's position (the
+nearest-role-ancestor rule in B10), not from whether the holder is a person or a company:
+
+| role | Slots |
+|---|---|
+| party | Dbtr / Cdtr / UltmtDbtr / UltmtCdtr / InitgPty / account Ownr and their accounts, ids, contacts; camt related parties; MT103 :50a: / :59a:; MT940 :25: account and :86: counterparties; FIX client / trader / customer account / allocation accounts and nested parties; NACHA receiver account, individual id and name, addenda names; EDIFACT NAD/CTA/COM and FII account + holder of trading and payment parties; W-2 employee; 1099 recipient; CSV/JSON employee, customer, vendor and contact columns; transaction dates and message timestamps |
+| institution | agent / servicer / intermediary BICFI, clearing member ids (ABA, sort code), agent names and branch addresses; MT header BICs, :52a: :53B: :56a: :57a: :72:/INS/; MT940 :86: counterparty-bank BICs; FIX executing / clearing firm BICs; NACHA immediate destination / origin routing and names, originator company name and Company Identification, RDFI routing; EDIFACT FII bank BIC / routing, name and town; W-2 employer name, address, EIN, state id; 1099 payer name, address, phone, TIN, RTN; CSV/JSON bank name, routing, BIC, branch city, employer name / EIN / address |
+
+**Labels are unchanged from the current taxonomy**, as the supervisor asked: institution identifiers stay gold direct
+(`swift_bic`, `bank_routing_number`, `tax_id`, `account_number` for MT 53B nostro accounts, `street_address` and
+`phone_number`); bank and employer names are `company` (indirect); dates `date` / `date_time` (indirect), DOB
+`date_of_birth` (direct), as in our other packs. This lets the pack be scored two ways: all gold (today's policy)
+and party-only gold (if the owner rules institution values not personal; redacting them then counts as a false
+positive). `data/tools/run_baseline.py` reports both, plus recall per role, whenever spans carry `role`.
+
+**Never gold (by design, matching the dictionary's never_redact list):** amounts, currencies, counts, control sums,
+MsgId / PmtInfId / InstrId / EndToEndId / TxId / UETR / AcctSvcrRef / :20: / ClOrdID / ExecID / trace numbers,
+LEIs, GLNs, ISINs, symbols, code-list values (SvcLvl, ChrgBr, BkTxCd, SEC codes, FIX enums, EDIFACT qualifiers),
+2-letter country codes, NACHA truncated ODFI prefixes, creditor references (RF...), invoice and PO numbers.
+Unchanged edge cases worth knowing: ISO `BldgNb` is its own `street_address` span (often 1-4 digits); NACHA names are
+the 22-character truncation as written; MT940 :61: value date (YYMMDD) and entry date (MMDD) are two adjacent `date`
+spans; FIX trader ids (50= / 116= / 448= with role 11/12/36) are `user_name`; FIX 523= sub-ids follow 803= (9 name,
+8 email, 7 phone); `^A`, `|` or a real SOH (U+0001) separate FIX fields.
+
+Validation: `validate_eval.py` passes on both sets (offsets, labels, tiers, overlaps, no unlabelled repeat of a gold
+direct value); every span has a role (asserted in `synth_struct.RDoc.build`). Sizes: dev 4,760 spans (party 2,006
+direct + 1,417 indirect; institution 774 direct + 563 indirect); held-out 4,746 spans (party 2,023 direct + 1,359
+indirect; institution 776 direct + 588 indirect). This branch also carries `bench/score.py`, `data/tools/run_baseline.py`
+and `data/tools/synth_struct.py` from claude/research-data (byte-identical) so the held-out baseline can be re-run here.
