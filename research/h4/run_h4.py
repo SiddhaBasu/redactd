@@ -20,12 +20,16 @@ CONFIGS = {"M0": H4(), "M1": H4(mask=True), "M1b": H4(mask=True, variant="uses2"
 KEYS = ("direct_recall50", "direct_recall90", "indirect_recall50", "indirect_recall90", "direct_entity_recall_all", "doc_direct_recall",
         "char_precision", "span_precision", "fp_per_1k_chars", "type_accuracy", "fp_spans", "direct_n", "indirect_n")
 
+from redactd.post import finalize as product_finalize
+
 def _doc(args):
     row, sp, cfgs = args
     t = row["text"]; out = {}
     direct = sorted({t[g["start"]:g["end"]] for g in row["spans"] if g["tier"] == "direct"})
     for name in cfgs:
-        fin = finalize_h4(t, sp, Options(), CONFIGS[name])
+        if name == "PROD": fin = product_finalize(t, sp, Options())                       # frozen product wiring (redactd/post.py)
+        elif name == "PRODk": fin = product_finalize(t, sp, Options(institution_ids="keep"))
+        else: fin = finalize_h4(t, sp, Options(structure=False), CONFIGS[name])
         preds = [(s.start, s.end, s.type) for s in fin]
         red, vault = redact(t, preds)
         r = {"all": score_doc(t, row["spans"], preds), "leaks": sum(1 for v in direct if len(v.strip()) >= 2 and v in red),
