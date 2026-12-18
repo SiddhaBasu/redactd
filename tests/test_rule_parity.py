@@ -29,6 +29,17 @@ EXTRA = [  # hand-written edge cases: astral characters, non-breaking spaces, od
     "{1:F01ABCDUS33AXXX}{2:I103}{4:\n:20:REF\n:50K:/12345678\nJANE DOE\n:57A:ABCDGB22\n:59:/87654321\nANN BELL\n:86:?20x?32JOHN DOE?30ABCDUS33\n-}",
     "8=FIX.4.4\x01448=Jane Doe\x01452=3\x01448=Ann Bell\x01452=1\x01",
     "name,email,amount\nJane Doe,jane@x.io,1\nAnn Bell,ann@x.io,2\nBo Li,bo@x.io,3\n",
+    # field typing (EXP-004): NACHA fixed positions (PPD and CCD batches), EDIFACT NAD / FII / CTA with a release character
+    "101 091000019 1234567892612180000A094101" + "DEST BANK NAME".ljust(23) + "ORIGIN CO NAME".ljust(23) + " " * 8 + "\n"
+    "5200" + "ACME PAYROLL".ljust(16) + " " * 20 + "1234567890PPDPAYROLL   2612182612180001091000010000001\n"
+    "622091000019" + "12345678".ljust(17) + "0000100000" + "EMP001".ljust(15) + "JANE Q DOE".ljust(22) + "  0091000010000001\n"
+    "5220" + "ZETA CORP".ljust(16) + " " * 20 + "1234567890CCDVENDOR    2612182612180001091000010000002\n"
+    "622091000019" + "87654321".ljust(17) + "0000200000" + "V-17".ljust(15) + "UNAL SUPPLIES".ljust(22) + "  0091000010000002\n"
+    "9" + "0" * 93,
+    "101 091000019 1234567892612180000A094101" + "DEST BANK NAME".ljust(23) + "ORIGIN CO NAME".ljust(23) + " " * 8 + "\n"
+    "622091000019" + "12345678".ljust(17) + "0000100000" + "EMP001".ljust(15) + "Ünal 😀".ljust(22) + "  0091000010000001",
+    "UNA:+.? 'UNB+UNOC:3+X+Y'UNH+1+PAYMUL:D:96A:UN'NAD+BY+123::9++O?'Brien Ltd+1 Main St+Springfield+IL+62701+US'"
+    "FII+BF+DE89370400440532013000:Jane Doe+DEUTDEFF:25:5::::Some Bank:Frankfurt'CTA+IC+:Bo Li'NAD+BE+++Zoë 😀 Ünal+Rue 1+Lyon'UNZ+1'",
 ]
 OPTION_SETS = [{}, {"keep_last4": True, "custom_terms": ["Project Falcon", "wire"], "allow_terms": ["Royal Bank of Canada"], "exclude_types": ["DATE"]},
                {"org_allowlist": False, "drop_nonpersonal_dates": False}, {"institution_ids": "keep"}, {"structure": False}]
@@ -58,10 +69,10 @@ def py(d, o):
     raw = [Span(s, e, t, "rules", None, rid, [rules.WHY[rid]], ["rules"]) for s, e, t, rid in r] + \
           [Span(x["start"], x["end"], x["type"], x["source"], x["score"], x["label"], [], ["openmed"]) for x in d["raw"]]
     fin = finalize(text, raw, Options(**o))
-    st = structure.analyse(text, "vocab", [(s, e) for s, e, *_ in r])
+    st = structure.analyse(text, "vocab", [(s, e) for s, e, *_ in r]); fs = structure.field_spans(text)
     out, vault = redact(text, [(s.start, s.end, s.type) for s in fin])
     return {"id": d["id"], "rules": [list(x) for x in r], "final": [[s.start, s.end, s.type, s.label] for s in fin], "output": out,
-            "leaks": len(leak_check(out, vault)), "structure": [st.fmt, [list(x) for x in st.mask], [list(x) for x in st.regions]]}
+            "leaks": len(leak_check(out, vault)), "structure": [st.fmt, [list(x) for x in st.mask], [list(x) for x in st.regions], [list(x) for x in fs]]}
 
 def test_generated_spec_is_current():
     assert open(rules.SPEC_PATH).read() == rules.spec_text(), "run `python -m redactd.rules --export`"

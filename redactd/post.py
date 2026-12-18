@@ -424,6 +424,9 @@ def apply_roles(spans: list[Span], st, institution_ids: str) -> list[Span]:
 def finalize(text: str, raw: list[Span], o: Options | None = None) -> list[Span]:
     o = o or Options()
     allow = frozenset(norm_term(t) for t in o.allow_terms if norm_term(t))
+    if o.structure:   # values typed by their field position in NACHA / EDIFACT records: rule-backed findings
+        raw = list(raw) + [Span(a, b, t, "rules", None, lab, [_structure.FIELD_WHY], ["rules", "structure"])
+                           for a, b, t, lab in _structure.field_spans(text)]
     kept = []
     for sp in raw:
         s, e = trim_bounds(text, sp.start, sp.end)

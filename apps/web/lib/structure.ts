@@ -415,3 +415,99 @@ export function roleAt(st: Structure, a: number, b: number): Role | "unknown" {
   while (lo < hi) { const m = (lo + hi) >> 1; if (segStart[m] <= mid) lo = m + 1; else hi = m; }
   return (lo > 0 ? segRole[lo - 1] : null) ?? "unknown";
 }
+
+// ---------------------------------------------------------------- field typing (H4b, research/experiments/EXP-004.md)
+// Values typed by their specification-defined position: Nacha Operating Rules record layouts; UN/EDIFACT NAD / FII / CTA.
+// redact.ts finalize adds them as rule-backed findings. Mirrors redactd/structure.py field_spans().
+export const FIELD_WHY = "typed by its field position";
+export type FieldSpan = [number, number, "NAME" | "ORG" | "ADDRESS", string];
+
+function ftrim(t: string, a: number, b: number): [number, number] {
+  while (a < b && " \t\r".includes(t[a])) a++;
+  while (b > a && " \t\r".includes(t[b - 1])) b--;
+  return [a, b];
+}
+function femit(out: FieldSpan[], t: string, a0: number, b0: number, typ: FieldSpan[2], label: string) {
+  const [a, b] = ftrim(t, a0, b0);
+  if (b > a && [...t.slice(a, b)].some(alpha)) out.push([a, b, typ, label]);
+}
+
+const NACHA_CORPORATE_SEC = new Set(["CCD", "CTX"]);
+function fieldsNacha(t: string, out: FieldSpan[]) {
+  const ls = t.split("\n");
+  if (!/^[\x00-\x7f]*$/.test(t) || !ls.length || !ls[0].startsWith("101") || ls.filter((l) => "15678 9".includes(l.slice(0, 1))).length < ls.length - 1) return;
+  let pos = 0, sec = "";
+  for (const l of ls) {
+    const n = l.length, rt = l.slice(0, 1);
+    if (rt === "1") {
+      femit(out, t, pos + 40, pos + Math.min(n, 63), "ORG", "nacha_destination_name");
+      femit(out, t, pos + 63, pos + Math.min(n, 86), "ORG", "nacha_origin_name");
+    } else if (rt === "5") {
+      femit(out, t, pos + 4, pos + Math.min(n, 20), "ORG", "nacha_company_name");
+      sec = l.slice(50, 53);
+    } else if (rt === "6") {
+      femit(out, t, pos + 54, pos + Math.min(n, 76), NACHA_CORPORATE_SEC.has(sec) ? "ORG" : "NAME", "nacha_individual_name");
+    }
+    pos += n + 1;
+  }
+}
+
+/** [start, end) pieces split on an unescaped separator (EDIFACT release character "?"). */
+function fsplit(t: string, a: number, b: number, sep: string): [number, number][] {
+  const out: [number, number][] = []; let i = a, s = a;
+  while (i < b) {
+    const c = t[i];
+    if (c === "?") { i += 2; continue; }
+    if (c === sep) { out.push([s, i]); s = i + 1; }
+    i++;
+  }
+  out.push([s, Math.min(i, b)]);
+  return out;
+}
+function fsegments(t: string): [number, number][] {
+  const out: [number, number][] = []; const n = t.length; let i = 0, s = 0;
+  while (i < n) {
+    const c = t[i];
+    if (c === "?") { i += 2; continue; }
+    if (c === "'") { out.push([s, i]); s = i + 1; }
+    i++;
+  }
+  if (s < n) out.push([s, n]);
+  return out;
+}
+const NAD_ELEMENTS: [number, FieldSpan[2], string][] = [[4, "NAME", "edi_nad_party_name"], [5, "ADDRESS", "edi_nad_street"],
+  [6, "ADDRESS", "edi_nad_city"], [7, "ADDRESS", "edi_nad_subdivision"], [8, "ADDRESS", "edi_nad_postcode"]];
+function fieldsEdifact(t: string, out: FieldSpan[]) {
+  const s = lstripWS(t);
+  if (!(s.startsWith("UNA") || s.startsWith("UNB+") || s.startsWith("UNH+"))) return;
+  for (const [a0, b] of fsegments(t)) {
+    let [a] = ftrim(t, a0, b);
+    while (a < b && t[a] === "\n") a++;
+    const tag = t.slice(a, a + 3);
+    if (tag !== "NAD" && tag !== "FII" && tag !== "CTA") continue;
+    const els = fsplit(t, a, b, "+");
+    if (tag === "NAD") {
+      for (const [k, typ, lab] of NAD_ELEMENTS) if (k < els.length) for (const [ca, cb] of fsplit(t, els[k][0], els[k][1], ":")) femit(out, t, ca, cb, typ, lab);
+    } else if (tag === "FII") {
+      if (els.length > 2) {
+        const c = fsplit(t, els[2][0], els[2][1], ":");
+        if (c.length > 1) femit(out, t, c[1][0], c[1][1], "NAME", "edi_fii_account_holder");
+        if (c.length > 2) femit(out, t, c[2][0], c[2][1], "NAME", "edi_fii_account_holder");
+      }
+      if (els.length > 3) {
+        const c = fsplit(t, els[3][0], els[3][1], ":");
+        if (c.length > 6) femit(out, t, c[6][0], c[6][1], "ORG", "edi_fii_institution_name");
+        if (c.length > 7) femit(out, t, c[7][0], c[7][1], "ADDRESS", "edi_fii_branch_place");
+      }
+    } else if (tag === "CTA" && els.length > 2) {
+      const c = fsplit(t, els[2][0], els[2][1], ":");
+      if (c.length > 1) femit(out, t, c[1][0], c[1][1], "NAME", "edi_cta_contact_name");
+    }
+  }
+}
+
+export function fieldSpans(text: string): FieldSpan[] {
+  const out: FieldSpan[] = [];
+  fieldsNacha(text, out); fieldsEdifact(text, out);
+  return out;
+}

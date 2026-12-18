@@ -3,7 +3,7 @@
 // implementations on the same inputs and requires identical output.
 // Only ASCII character classes are used for boundary logic so Python and JavaScript agree.
 import { SPEC } from "./rules.ts";
-import { analyse, roleAt, type Range } from "./structure.ts";
+import { analyse, fieldSpans, FIELD_WHY, roleAt, type Range } from "./structure.ts";
 import { DEFAULT_OPTIONS, type Options, type OutputStyle, type PiiType, type Span } from "./types.ts";
 
 const LEX = SPEC.lexicon;
@@ -418,6 +418,8 @@ function applyRoles(spans: Span[], st: ReturnType<typeof analyse>, institutionId
 export function finalize(text: string, raw: Span[], opts: Partial<Options> = {}): Span[] {
   const o: Options = { ...DEFAULT_OPTIONS, ...opts };
   const allow = new Set(o.allowTerms.filter((t) => normTerm(t)).map(normTerm));
+  // values typed by their field position in NACHA / EDIFACT records: rule-backed findings
+  if (o.structure) raw = [...raw, ...fieldSpans(text).map(([a, b, t, lab]) => mk(a, b, t, "rules", null, lab, [FIELD_WHY], ["rules", "structure"]))];
   const kept: Span[] = [];
   for (const sp of raw) {
     let [s, e] = trimBounds(text, sp.start, sp.end);
