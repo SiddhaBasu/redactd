@@ -35,10 +35,12 @@ for n, c in cur.items():
     if c["leak_check_failures"]: fail.append(f"{n}: leak_check failed on {c['leak_check_failures']} value(s)")
     if not b: continue
     if c["gold_direct_in_output"] > b["gold_direct_in_output"]:
-        fail.append(f"{n}: gold direct values in output {b['gold_direct_in_output']} -> {c['gold_direct_in_output']}")
+        fail.append(f"{n}: gold direct values in output {b['gold_direct_in_output']} -> {c['gold_direct_in_output']}"
+                    f" (doc:label {', '.join(rep['sets'][n].get('direct_in_output_where', [])[:20])})")
     for k in ("direct_r50", "direct_r90", "indirect_r50", "indirect_r90"):
         if c[k] is not None and b[k] is not None and c[k] < b[k] - a.tolerance: fail.append(f"{n}: {k} {b[k]:.1f} -> {c[k]:.1f}")
     print(f"{n:30s} " + " ".join(f"{k}={c[k]:.1f}({c[k] - b[k]:+.1f})" for k in ("direct_r50", "direct_r90", "indirect_r50", "indirect_r90") if c[k] is not None and b[k] is not None)
-          + f" direct-in-output={c['gold_direct_in_output']}({c['gold_direct_in_output'] - b['gold_direct_in_output']:+d})")
+          + f" direct-in-output={c['gold_direct_in_output']}({c['gold_direct_in_output'] - b['gold_direct_in_output']:+d})"
+          + (f" [{', '.join(rep['sets'][n].get('direct_in_output_where', [])[:10])}]" if c["gold_direct_in_output"] else ""))
 if fail: sys.exit("GATE FAILED\n  " + "\n  ".join(fail))
 print("gate passed:", key)

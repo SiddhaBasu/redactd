@@ -57,10 +57,13 @@ def _run(row):
     tup = [(s.start, s.end, s.type) for s in spans]
     out, vault = redact(text, tup)
     direct = sorted({text[g["start"]:g["end"]] for g in row["spans"] if g["tier"] == "direct"})
+    label_of = {text[g["start"]:g["end"]]: g["label"] for g in row["spans"] if g["tier"] == "direct"}
     return {"id": row["id"], "preds": [(s.start, s.end, s.type, s.source) for s in spans], "ms": tm["total_ms"],
             "stage_ms": {k: v for k, v in tm.items() if k != "total_ms"},
             "leak_check": len(leak_check(out, vault)),
-            "gold_direct_in_output": sum(1 for v in direct if len(v.strip()) >= 2 and v in out), "gold_direct_values": len(direct)}
+            "gold_direct_in_output": sum(1 for v in direct if len(v.strip()) >= 2 and v in out), "gold_direct_values": len(direct),
+            # doc id + gold label only (never the value), so CI can say which identifier leaked without logging content
+            "direct_in_output_where": [f'{row["id"]}:{label_of[v]}' for v in direct if len(v.strip()) >= 2 and v in out]}
 
 def load(name, limit=0):
     rows = [json.loads(l) for l in open(f"{ROOT}/data/eval/{name}.jsonl")]
@@ -133,7 +136,8 @@ def main():
                                "stage_share": {k: v / sum(ms) for k, v in stage.items()}},
                 "wall_s": wall, "leak_check_failures": sum(r["leak_check"] for r in results),
                 "gold_direct_in_output": sum(r["gold_direct_in_output"] for r in results), "gold_direct_values": sum(r["gold_direct_values"] for r in results),
-                "docs_with_gold_direct_in_output": sum(1 for r in results if r["gold_direct_in_output"])}
+                "docs_with_gold_direct_in_output": sum(1 for r in results if r["gold_direct_in_output"]),
+                "direct_in_output_where": [w for r in results for w in r["direct_in_output_where"]]}
             per = [score_doc(r["text"], r["spans"], [tuple(p[:3]) for p in res["preds"]]) for r, res in zip(rows, results)]
             report["sets"][name]["score"] = aggregate(per)                      # bench/score.py metrics, raw gold
             report["sets"][name]["by_doc_type"] = aggregate_by(per, [doc_type(r) for r in rows])
