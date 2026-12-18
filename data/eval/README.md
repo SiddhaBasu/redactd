@@ -18,6 +18,7 @@ real personal data.
 | `dev_finance_v2.jsonl` | dev (tuned on) | 200 | ours: `data/tools/gen_finance.py` (statements, loans, KYC, invoices, MT103, ISO 20022, NACHA, brokerage, W-2/1099, claims, contracts, CSV) | Apache-2.0 (ours) |
 | `dev_work_hard.jsonl` | dev (tuned on) | 200 | ours: `data/tools/gen_work_hard.py` (v2 hard: surface-form variants, obfuscation, wrapped IDs, OCR, non-US formats, traps) | Apache-2.0 (ours) |
 | `dev_finance_hard.jsonl` | dev (tuned on) | 200 | ours: `data/tools/gen_finance_hard.py` (v2 hard) | Apache-2.0 (ours) |
+| `dev_payments_struct.jsonl` | dev (tuned on) | 200 | ours: `data/tools/gen_payments_struct.py` (H4: ISO 20022, MT103/940, FIX, NACHA, EDIFACT, W-2/1099, CSV/JSON; every span has role party/institution) | Apache-2.0 (ours) |
 
 Attribution (CC-BY-4.0): Nemotron-PII © NVIDIA Corporation. Documents are unmodified excerpts; only the label
 taxonomy was mapped.

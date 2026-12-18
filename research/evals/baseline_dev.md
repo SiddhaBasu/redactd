@@ -243,3 +243,8 @@ Mentions grouped by exact string within a document (TAB-style lower bound; no co
   co-reference). Gold policy: `research/data/DATASHEET.md`. Code = program branch at 41218a8.
 - Per-miss detail on dev: score with `data/tools/run_baseline.py` (numbers) or add the set to `bench/report.py` SETS and
   run `--miss`.
+
+## Structured-payments pack (H4)
+
+Per-role numbers (party / institution, scored with all gold and with party-only gold) for `dev_payments_struct` are
+in `research/evals/baseline_dev_payments_struct.md`.

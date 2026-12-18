@@ -38,6 +38,7 @@ SETS = [  # (name, role, description)
     ("dev_finance_v2", "dev", "Synthetic finance pack v1 (statements, MT103, ISO 20022, NACHA, tax forms ...), 200 docs"),
     ("dev_work_hard", "dev", "Synthetic work pack v2 hard (nicknames, initials, obfuscation, wrapped IDs, OCR, traps), 200 docs"),
     ("dev_finance_hard", "dev", "Synthetic finance pack v2 hard, 200 docs"),
+    ("dev_payments_struct", "dev", "Synthetic structured payments (ISO 20022, SWIFT, FIX, NACHA, EDIFACT, tax forms, CSV/JSON) with party/institution roles, 200 docs"),
 ]
 ROLE = {n: r for n, r, _ in SETS}
 _P = None
