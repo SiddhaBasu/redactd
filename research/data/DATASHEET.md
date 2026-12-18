@@ -527,3 +527,8 @@ Metadata only; ids, text and spans verified byte-identical before/after; no held
 | indirect | state | 35 |
 | indirect | time | 378 |
 
+## Id hygiene (18 Dec 2026)
+
+- Held-out eval_nemotron_fin_structured: 7 duplicate ids renamed `__dupN` with the supervisor's approval, using
+  `data/tools/dedupe_ids.py --ids-only` (never compares or prints text); text, spans, other fields and line order verified
+  identical by script; the file is byte-identical to the copy on claude/research-data. Dev-set renames are on claude/research-data.
