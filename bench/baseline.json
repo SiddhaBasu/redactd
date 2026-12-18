@@ -292,17 +292,35 @@
   }
  },
  "thorough:50": {
+  "dev_finance_hard": {
+   "char_precision": 67.09404623883243,
+   "direct_r50": 99.80430528375734,
+   "direct_r90": 98.23874755381604,
+   "gold_direct_in_output": 3,
+   "indirect_r50": 98.86792452830188,
+   "indirect_r90": 97.73584905660377,
+   "leak_check_failures": 0
+  },
+  "dev_finance_v2": {
+   "char_precision": 68.86351211808298,
+   "direct_r50": 98.56115107913669,
+   "direct_r90": 98.02158273381295,
+   "gold_direct_in_output": 8,
+   "indirect_r50": 99.74747474747475,
+   "indirect_r90": 99.74747474747475,
+   "leak_check_failures": 0
+  },
   "dev_nemotron_fin_structured": {
-   "char_precision": 67.83837878408806,
+   "char_precision": 71.34564643799472,
    "direct_r50": 100.0,
    "direct_r90": 100.0,
    "gold_direct_in_output": 0,
-   "indirect_r50": 95.07042253521126,
+   "indirect_r50": 94.36619718309859,
    "indirect_r90": 94.36619718309859,
    "leak_check_failures": 0
   },
   "dev_nemotron_med": {
-   "char_precision": 61.215674174637456,
+   "char_precision": 62.90424857324033,
    "direct_r50": 100.0,
    "direct_r90": 100.0,
    "gold_direct_in_output": 0,
@@ -310,8 +328,35 @@
    "indirect_r90": 89.51612903225806,
    "leak_check_failures": 0
   },
+  "dev_payments_struct": {
+   "char_precision": 57.753633413291944,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 1,
+   "indirect_r50": 99.7624703087886,
+   "indirect_r90": 99.2874109263658,
+   "leak_check_failures": 0
+  },
+  "dev_work": {
+   "char_precision": 77.75107885445273,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 99.79166666666667,
+   "indirect_r90": 98.54166666666667,
+   "leak_check_failures": 0
+  },
+  "dev_work_hard": {
+   "char_precision": 73.66076527698458,
+   "direct_r50": 97.75910364145658,
+   "direct_r90": 93.69747899159664,
+   "gold_direct_in_output": 9,
+   "indirect_r50": 100.0,
+   "indirect_r90": 100.0,
+   "leak_check_failures": 0
+  },
   "eval_adversarial": {
-   "char_precision": 74.31960921144452,
+   "char_precision": 76.75675675675676,
    "direct_r50": 100.0,
    "direct_r90": 100.0,
    "gold_direct_in_output": 0,
@@ -320,16 +365,16 @@
    "leak_check_failures": 0
   },
   "eval_fin_holdout2": {
-   "char_precision": 29.21454007928509,
+   "char_precision": 30.864903502501786,
    "direct_r50": 100.0,
    "direct_r90": 100.0,
    "gold_direct_in_output": 0,
-   "indirect_r50": 97.33333333333333,
-   "indirect_r90": 97.33333333333333,
+   "indirect_r50": 94.66666666666667,
+   "indirect_r90": 94.66666666666667,
    "leak_check_failures": 0
   },
   "eval_gretel_en": {
-   "char_precision": 66.31729394949976,
+   "char_precision": 68.3861459100958,
    "direct_r50": 100.0,
    "direct_r90": 100.0,
    "gold_direct_in_output": 0,
@@ -338,7 +383,7 @@
    "leak_check_failures": 0
   },
   "eval_gretel_fin": {
-   "char_precision": 30.096706743335076,
+   "char_precision": 33.19161201988903,
    "direct_r50": 98.88888888888889,
    "direct_r90": 97.77777777777777,
    "gold_direct_in_output": 1,
@@ -347,7 +392,7 @@
    "leak_check_failures": 0
   },
   "eval_gretel_fin_holdout": {
-   "char_precision": 26.94910267725802,
+   "char_precision": 28.630368194036382,
    "direct_r50": 99.42528735632185,
    "direct_r90": 97.70114942528735,
    "gold_direct_in_output": 0,
@@ -365,7 +410,7 @@
    "leak_check_failures": 0
   },
   "eval_nemotron_fin": {
-   "char_precision": 68.89343663207133,
+   "char_precision": 75.20344662517951,
    "direct_r50": 100.0,
    "direct_r90": 100.0,
    "gold_direct_in_output": 0,
@@ -374,7 +419,7 @@
    "leak_check_failures": 0
   },
   "eval_nemotron_fin_structured": {
-   "char_precision": 69.40257454065353,
+   "char_precision": 72.01599086236436,
    "direct_r50": 99.68354430379746,
    "direct_r90": 99.68354430379746,
    "gold_direct_in_output": 1,
@@ -383,7 +428,7 @@
    "leak_check_failures": 0
   },
   "eval_nemotron_med": {
-   "char_precision": 52.80342566572996,
+   "char_precision": 54.36010469761675,
    "direct_r50": 100.0,
    "direct_r90": 100.0,
    "gold_direct_in_output": 1,
