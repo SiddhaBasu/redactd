@@ -86,6 +86,10 @@ jobs:
       - name: Thorough, 50 docs per set - same gate
         if: steps.secret.outputs.ok == 'true'
         run: python bench/gate.py --mode thorough --limit 50
+      - name: Keep the gate reports (metrics only, no document text) for baseline refreshes
+        if: always() && steps.secret.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: gate-reports, path: "bench/out/report_gate_*.json", if-no-files-found: ignore, retention-days: 14 }
 
   e2e-preview:
     # Runs against the Vercel preview once it is deployed. Needs PREVIEW_API_URL to be reachable from the preview.

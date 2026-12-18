@@ -149,6 +149,7 @@ RULES = [
       "last four digits after 'ending' / 'last four'", flags="i"),
     R("card", "FIN_ID", r"\b(?:\d[ -]?){12,18}\d\b", "card number with valid Luhn checksum", validator="luhn"),
     R("aba", "FIN_ID", r"\b\d{9}\b", "US routing number with valid ABA checksum", validator="aba"),
+    R("swift_header_bic", "FIN_ID", r"\{[12]:(?:F0[1-3]|[IO]\d{3})([A-Z]{6}[A-Z0-9]{2}[A-Z0-9]{4})", "BIC/LT address in a SWIFT FIN basic or application header block"),
     R("bic", "FIN_ID", r"\b[A-Z]{4}(?:US|GB|DE|FR|CH|IT|ES|NL|CA|AU|JP|SG|HK|IN|BE|IE|LU|SE|NO|DK|AT|PL|BR|MX|CN)[A-Z0-9]{2}(?:[A-Z0-9]{3})?\b", "SWIFT/BIC code pattern"),
     R("fin_keyword", "FIN_ID", r"\b(?:acct|account|a/c|iban|card|routing|aba|customer|member|policy|loan|client)\s*(?:no\.?|number|#|id)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{5,})", "identifier after an account/customer keyword", flags="i", validator="has_digit"),
     R("ssn", "GOV_ID", r"\b\d{3}-\d{2}-\d{4}\b", "US social security number pattern"),
