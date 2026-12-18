@@ -67,7 +67,7 @@ DATE_CUE_PATTERN = (
     r"\d|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august"
     r"|september|october|november|december|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday"
     r"|friday|saturday|sunday|morning|afternoon|evening|night|noon|midnight|o'clock|quarter to|quarter past|half past"
-    r"|yesterday|today|tomorrow|tonight|christmas|easter|thanksgiving|birthday)\b")
+    r"|yesterday|today|tomorrow|tonight|christmas|easter|thanksgiving|birthday|mm|dd|yy|yyyy)\b")   # format placeholders too
 # Model-only DATE spans that are just a length of time (full match): "30 days", "five years", "6 months".
 DURATION_PATTERN = (
     r"(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|sixty|ninety)"

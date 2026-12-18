@@ -1237,7 +1237,7 @@
    "zip",
    "zip code"
   ],
-  "date_cue_pattern": "\\d|\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|night|noon|midnight|o'clock|quarter to|quarter past|half past|yesterday|today|tomorrow|tonight|christmas|easter|thanksgiving|birthday)\\b",
+  "date_cue_pattern": "\\d|\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|night|noon|midnight|o'clock|quarter to|quarter past|half past|yesterday|today|tomorrow|tonight|christmas|easter|thanksgiving|birthday|mm|dd|yy|yyyy)\\b",
   "duration_pattern": "(?:\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|sixty|ninety)[ -](?:business |calendar |full |consecutive )?(?:day|week|month|year|quarter)s?"
  },
  "groups": {

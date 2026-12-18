@@ -17,7 +17,7 @@ def test_field_names_are_not_demographics():
 def test_date_needs_a_digit_month_or_time_word():
     assert not kept("IN WITNESS WHEREOF the parties", "IN WITNESS WHEREOF", "DATE")
     assert not kept("payable within 30 days of notice", "30 days", "DATE")
-    for v in ["March", "12/03/2024", "yesterday morning", "a quarter to four"]:
+    for v in ["March", "12/03/2024", "yesterday morning", "a quarter to four", "MM/DD/YYYY"]:
         assert kept(f"seen {v} at the branch", v, "DATE"), v
 
 def test_secret_capitalised_labels_dropped_but_tokens_kept():

@@ -56,6 +56,22 @@ def hard20(f):
         fp += sum(1 for s, e, *_ in sp if not any(s < b and e > a for a, b in gold))
     return {"caught": caught, "n": n, "traps": traps, "n_traps": sum(len(c[3]) for c in CASES), "fp_spans": fp}
 
+def rescore():
+    """Recompute every metric from saved predictions (bench/out/preds) without running any model."""
+    import glob
+    gold = {s: {json.loads(l)["id"]: json.loads(l) for l in open(f"{ROOT}/data/eval/{s}.jsonl")} for s in SETS}
+    old = {(r["tool"], r["set"]): r for r in map(json.loads, open(f"{ROOT}/bench/out/compare.jsonl"))}
+    for p in sorted(glob.glob(f"{ROOT}/bench/out/preds/*.jsonl")):
+        base = os.path.basename(p)[:-6]; s = next(x for x in SETS if base.endswith("_" + x)); tool = base[:-len(s) - 1]
+        per = [score_doc(gold[s][x["id"]]["text"], gold[s][x["id"]]["spans"], x["spans"]) for x in map(json.loads, open(p))]
+        keep = {k: old.get((tool, s), {}).get(k) for k in ("ms_per_1k_chars", "threads", "load_s")}
+        old[(tool, s)] = {"tool": tool, "set": s, "docs": len(per), **aggregate(per), **keep}
+    with open(f"{ROOT}/bench/out/compare.jsonl", "w") as out:
+        for r in old.values(): out.write(json.dumps(r) + "\n")
+
+if __name__ == "__main__" and sys.argv[1:] == ["--rescore"]:
+    rescore(); sys.exit()
+
 if __name__ == "__main__":
     names = sys.argv[1:] or list(TOOLS)
     limit = int(os.environ.get("LIMIT", 100))
@@ -65,9 +81,14 @@ if __name__ == "__main__":
         for s in (os.environ["SETS"].split(",") if os.environ.get("SETS") is not None else SETS):
             if not s: continue
             rows = [json.loads(l) for l in open(f"{ROOT}/data/eval/{s}.jsonl")][:limit]
-            per, t0 = [], time.time()
-            for r in rows: per.append(score_doc(r["text"], r["spans"], f(r["text"])))
+            per, preds, t0 = [], [], time.time()
+            for r in rows:
+                pr = f(r["text"]); preds.append({"id": r["id"], "spans": [list(x[:3]) for x in pr]})
+                per.append(score_doc(r["text"], r["spans"], pr))
             dt = time.time() - t0; chars = sum(len(r["text"]) for r in rows)
+            os.makedirs(f"{ROOT}/bench/out/preds", exist_ok=True)      # predictions only (offsets + type), no text
+            with open(f"{ROOT}/bench/out/preds/{name}{os.environ.get('TAG', '')}_{s}.jsonl", "w") as pf:
+                for x in preds: pf.write(json.dumps(x) + "\n")
             res = {"tool": name + os.environ.get("TAG", ""), "set": s, "docs": len(rows), **aggregate(per), "ms_per_1k_chars": round(dt / chars * 1e6, 1),
                    "threads": torch.get_num_threads(), "load_s": round(load_s, 1)}
             print(json.dumps(res), flush=True); out.write(json.dumps(res) + "\n"); out.flush()

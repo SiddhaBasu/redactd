@@ -241,3 +241,4 @@ bench/out/report_baseline.json
 bench/out/report_a1.*
 apps/api/*.db
 apps/web/test-results/
+bench/out/preds/
