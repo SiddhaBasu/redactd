@@ -159,23 +159,18 @@ def is_public_body(v: str) -> bool:
 def is_nonpersonal_date(v: str) -> bool:
     return _NONPERSONAL_DATE_RX.fullmatch(v.strip(WS)) is not None
 
-_DEMO_CUE_RX = re.compile(lex.DEMOGRAPHIC_CUE_PATTERN, re.ASCII | re.IGNORECASE)
 _DATE_CUE_RX = re.compile(lex.DATE_CUE_PATTERN, re.ASCII | re.IGNORECASE)
 _DURATION_RX = re.compile(lex.DURATION_PATTERN, re.ASCII | re.IGNORECASE)
-_LETTERS_RX = re.compile(r"[A-Za-z]+(?: [A-Za-z]+)*", re.ASCII)
-_LOWER_WORD_RX = re.compile(r"[a-z]+", re.ASCII)
-_PARTY_ROLE_RX = re.compile(r"[A-Z][a-z]+(?:or|er|ant|ent|ee)", re.ASCII)   # "Distributor", "Complainant": a party's stand-in name
+_LABEL_RX = re.compile(r"[A-Za-z]|[A-Z]+(?: [A-Z]+)*", re.ASCII)
 
 def implausible(v: str, sp: Span) -> bool:
-    """Shape checks for findings that ONLY a model made (no rule agrees): field names, topics and durations that
-    models tag as personal data. Mirrored in redact.ts."""
+    """Shape checks for findings that ONLY a model made (no rule agrees): dates without any date in them, bare
+    durations, and capitalised labels tagged as secrets. Mirrored in redact.ts. (Model-only DEMOGRAPHIC findings are
+    NOT shape-checked: the Standard model files health conditions and drugs under DEMOGRAPHIC too.)"""
     if sp.source == "rules" or "rules" in sp.sources: return False
     v = v.strip(WS)
-    if sp.type == "DEMOGRAPHIC": return _DEMO_CUE_RX.search(v) is None and _PARTY_ROLE_RX.fullmatch(v) is None
     if sp.type == "DATE": return _DATE_CUE_RX.search(v) is None or _DURATION_RX.fullmatch(v) is not None
-    if sp.type == "SECRET":      # "CVV", "SWIFT BIC", "D", "Card": letters only with a capital, or one letter
-        return _LETTERS_RX.fullmatch(v) is not None and (len(v) < 2 or v != v.lower())
-    if sp.type in ("ADDRESS", "ORG"): return _LOWER_WORD_RX.fullmatch(v) is not None   # "global", "jurisdiction"
+    if sp.type == "SECRET": return _LABEL_RX.fullmatch(v) is not None   # "CVV", "SWIFT BIC", "D"
     return False
 
 def passes_filters(text: str, sp: Span, o: Options, allow: frozenset) -> bool:

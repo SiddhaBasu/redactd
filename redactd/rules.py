@@ -251,8 +251,7 @@ def spec() -> dict:
                         "nonpersonal_date_pattern": lex.NONPERSONAL_DATE_PATTERN, "name_part_stop": lex.NAME_PART_STOP,
                         "common_word_names": lex.COMMON_WORD_NAMES, "thresholds": lex.THRESHOLDS, "solo_thresholds": lex.SOLO_THRESHOLDS,
                         "masked_rule_ids": lex.MASKED_RULE_IDS, "glue_pattern": lex.GLUE_PATTERN,
-                        "generic_terms": lex.GENERIC_TERMS, "demographic_cue_pattern": lex.DEMOGRAPHIC_CUE_PATTERN,
-                        "date_cue_pattern": lex.DATE_CUE_PATTERN, "duration_pattern": lex.DURATION_PATTERN},
+                        "generic_terms": lex.GENERIC_TERMS, "date_cue_pattern": lex.DATE_CUE_PATTERN, "duration_pattern": lex.DURATION_PATTERN},
             "groups": GROUPS, "gliner_labels": GLINER_LABELS, "direct_types": sorted(DIRECT_TYPES), "domains": DOMAINS}
 
 def spec_text() -> str:

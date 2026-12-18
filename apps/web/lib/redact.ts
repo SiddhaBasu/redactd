@@ -139,19 +139,15 @@ const ORG_ALLOW = new Set<string>(LEX.org_allowlist), GENERIC = new Set<string>(
 export const isPublicBody = (v: string) => { const n = normTerm(v); return ORG_ALLOW.has(n) || PUBLIC_RX.test(n); };
 export const isNonpersonalDate = (v: string) => NONPERSONAL_DATE_RX.test(strip(v));
 
-const DEMO_CUE_RX = new RegExp(LEX.demographic_cue_pattern, "i");
 const DATE_CUE_RX = new RegExp(LEX.date_cue_pattern, "i");
 const DURATION_RX = new RegExp(`^(?:${LEX.duration_pattern})$`, "i");
-const LETTERS_RX = /^[A-Za-z]+(?: [A-Za-z]+)*$/, LOWER_WORD_RX = /^[a-z]+$/;
-const PARTY_ROLE_RX = /^[A-Z][a-z]+(?:or|er|ant|ent|ee)$/;   // "Distributor", "Complainant": a party's stand-in name
+const LABEL_RX = /^(?:[A-Za-z]|[A-Z]+(?: [A-Z]+)*)$/;   // "CVV", "SWIFT BIC", "D"
 /** Shape checks for findings that ONLY a model made (no rule agrees). Mirrors redactd/post.py implausible(). */
 export function implausible(v: string, sp: Span): boolean {
   if (sp.source === "rules" || (sp.sources ?? []).includes("rules")) return false;
   v = strip(v);
-  if (sp.type === "DEMOGRAPHIC") return !DEMO_CUE_RX.test(v) && !PARTY_ROLE_RX.test(v);
   if (sp.type === "DATE") return !DATE_CUE_RX.test(v) || DURATION_RX.test(v);
-  if (sp.type === "SECRET") return LETTERS_RX.test(v) && (v.length < 2 || v !== v.toLowerCase());
-  if (sp.type === "ADDRESS" || sp.type === "ORG") return LOWER_WORD_RX.test(v);
+  if (sp.type === "SECRET") return LABEL_RX.test(v);
   return false;
 }
 

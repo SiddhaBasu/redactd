@@ -59,42 +59,8 @@ NONPERSONAL_DATE_PATTERN = (
     r"|(?:q[1-4]|h[12])"
     r"|(?:annual(?:ly)?|quarterly|monthly|weekly|daily|year[- ]end|month[- ]end|quarter[- ]end|ytd|year[- ]to[- ]date)")
 
-# ---- Plausibility of findings that only a model made (no rule agrees). Searched case-insensitively (ASCII); the
-# same strings drive apps/web/lib/redact.ts. A model-only DEMOGRAPHIC must contain a demographic cue (a digit, blood
-# type, gender/sexuality, ethnicity/nationality/language, religion, education, employment status, politics, marital
-# status or an occupation word); without one it is almost always a field name or topic ("employment status",
-# "customer id", "applicant", "property"). Measured on the dev sets: ~1,400 false-positive spans cut for 28 lost.
-DEMOGRAPHIC_CUE_PATTERN = "|".join([
-    r"\d",
-    r"\b(?:[a-z]\.){2,}",                                   # initials: "M.O.P."
-    r"(?:formin|pril|sartan|statin|olol|azole|cillin|mycin|cycline|floxacin|prazole|tidine|dipine|gliptin|gliflozin|parin"
-    r"|xaban|zepam|azolam|codone|morphine|caine|oxetine|triptan|semide|thiazide|lukast|olone|asone|insulin|aspirin)\b",   # drugs
-    r"(?:^|[ \t\n(])(?:a|b|ab|o)[ ]?(?:[+-]|pos|neg|positive|negative)(?![a-z])",
-    r"\b(?:male|female|man|woman|men|women|boy|girl|gender\w*|transgender|trans|non-?binary|cis\w*|gay|lesbian|bisexual|asexual"
-    r"|demisexual|pansexual|queer|straight|heterosexual|homosexual|lgbt\w*|sexual\w*)\b",
-    r"\b(?:white|black|asian|hispanic|latin[oax]|caucasian|aboriginal|indigenous|native|maori|ethnic\w*|heritage|race|racial"
-    r"|citizen\w*|nationality|immigrant|refugee|telugu|zulu|xhosa|swahili|hindi|urdu|tamil|kannada|punjabi|mandarin"
-    r"|cantonese|yoruba|igbo|hausa|amharic|pashto|dari|farsi|tagalog|creole)\b",
-    r"(?:an|ese|ish|ic|i|ch)\b",
-    r"\b(?:christian\w*|catholic|protestant|baptist|methodist|lutheran|orthodox|mormon|latter-day|islam\w*|muslim|shia|sunni"
-    r"|jewish|judaism|hindu\w*|buddhis\w*|sikh\w*|atheist|agnostic|religio\w*|faith|spiritual\w*|church|mosque|temple"
-    r"|minister|pastor|priest|rabbi|imam)\b",
-    r"\b(?:degree|diploma|bachelor\w*|master\w*|associate'?s|phd|doctorate|ged|high school|college|grade|graduate\w*"
-    r"|undergraduate|education\w*)\b",
-    r"\b(?:full-?time|part-?time|self-?employed|employed|unemployed|retired|furloughed|dismissed|terminated|laid off|on leave"
-    r"|intern\w*|contractor|freelanc\w*|seasonal\w*|homemaker|student|veteran)\b",
-    r"\b(?:democrat\w*|republican\w*|conservative|liberal|progressive|socialist|communist|nationalist|libertarian|loyalist"
-    r"|gaullist|supporter|party|union|green|labou?r)\b",
-    r"\b(?:married|single|divorced|widow\w*|separated|engaged|partner\w*)\b",
-    r"\b(?:nurse|teacher|instructor|physician|doctor|surgeon|engineer|accountant|auditor|lawyer|attorney|clerk|cashier"
-    r"|technician|assistant|manager|supervisor|officer|director|ceo|cfo|cto|analyst|specialist|adjuster|broker|agent|driver"
-    r"|worker|host|hostess|investor|founder|advisor|adviser|notary|caretaker|salesperson|receptionist|secretary|chef|cook"
-    r"|pilot|farmer|electrician|plumber|carpenter|mechanic|therapist|pharmacist|dentist|scientist|developer|programmer"
-    r"|designer|architect|consultant|executive|owner|entrepreneur|artist|musician|writer|journalist|soldier|police"
-    r"|firefighter|janitor|nanny|guard|banker|trader|economist|professor|lecturer|researcher|librarian|provider|teller|aide"
-    r"|cleaner|caregiver|housekeeper|maid|paramedic|midwife|optometrist)s?\b",
-    r"[a-z]{3}(?:ist|ician)s?\b|\b(?:arab|pro-life|pro-choice|anti-abortion)\b",
-])
+# ---- Plausibility of findings that only a model made (no rule agrees). Case-insensitive (ASCII); the same strings
+# drive apps/web/lib/redact.ts.
 # A model-only DATE must contain a digit, a month or weekday name, or a time-of-day word; "IN WITNESS WHEREOF",
 # "Timestamp", "month", "date first above written" are not dates.
 DATE_CUE_PATTERN = (
@@ -180,5 +146,16 @@ GENERIC_TERMS = sorted({
     "expiration date", "collection date", "account", "account number", "routing number", "card number", "password", "username", "user name", "login",
     "pin", "id", "ssn", "tax", "tax id", "message", "subject", "signature", "title", "position", "occupation", "gender", "age", "nationality", "status",
     "amount", "balance", "total", "currency", "reference", "description", "notes", "comments", "utf-8", "true", "false", "yes", "no",
+    # field names and topics models tag as DEMOGRAPHIC / ORG / ADDRESS (frequent false positives on the dev sets)
+    "customer id", "employee id", "user account", "user accounts", "employment status", "employment", "job title", "education level",
+    "political view", "race ethnicity", "blood type", "biometric", "biometric data", "pii", "personal information", "confidential information",
+    "fpml", "property", "opinion", "investment", "investments", "investment team", "portfolio companies", "management team", "dedicated team",
+    "it support", "it support team", "customer support", "customer service", "support team", "quality management system",
+    "quality management systems", "employee well-being", "well-being", "dispute", "dispute resolution", "technology", "cookies", "duties",
+    "benefits", "compensation", "salary", "identification", "expertise", "experience", "skills", "experts", "community", "businesses",
+    "conflict of interest", "conflicts of interest", "dividend", "dividends", "license", "authorized personnel", "voting rights",
+    "retirement plan", "privacy policy", "code of ethics", "corporate governance guidelines",
+    "global", "jurisdiction", "national", "international", "digital", "local", "industry", "market", "markets", "domestic", "region",
+    "regions", "regional", "hub", "worldwide", "nationwide", "overseas", "headquarters",
 })
 
