@@ -10,6 +10,10 @@
 | dev_finance_v2 | dev | finance | 200 | our generator `data/tools/gen_finance.py`, seed 20261219 (details below) | Apache-2.0 (ours) | data/eval/ |
 | heldout_work | held-out | work | 200 | separate generator, seed 7310442 | Apache-2.0 (ours) | claude/research-heldout only |
 | heldout_finance_v2 | held-out | finance | 200 | separate generator, seed 5582913 | Apache-2.0 (ours) | claude/research-heldout only |
+| dev_work_hard | dev | work | 200 | our generator `data/tools/gen_work_hard.py`, seed 20261220 (v2 hard) | Apache-2.0 (ours) | data/eval/ |
+| dev_finance_hard | dev | finance | 200 | our generator `data/tools/gen_finance_hard.py`, seed 20261221 (v2 hard) | Apache-2.0 (ours) | data/eval/ |
+| heldout_work_hard | held-out | work | 200 | separate generator, seed 9047113 (v2 hard) | Apache-2.0 (ours) | claude/research-heldout only |
+| heldout_finance_hard | held-out | finance | 200 | separate generator, seed 3316580 (v2 hard) | Apache-2.0 (ours) | claude/research-heldout only |
 | (other held-out sets) | held-out | – | – | listed in research/README.md | – | never opened by experimenters |
 
 ## Synthetic work and finance evaluation sets (data engineer, Dec 2026)
@@ -91,8 +95,6 @@ Document types (same type names across dev and held-out so per-type numbers line
   csv_export (20; customers/payments/cards dev, chargebacks/wires/AML alerts held-out).
 
 ### Counts (from `data/tools/label_stats.py`)
-
-Dev sets below. Held-out totals: heldout_work 200 docs, 4,326 gold spans (2,677 direct, 1,649 indirect); heldout_finance_v2 200 docs, 4,111 gold spans (2,544 direct, 1,567 indirect). Their per-label tables are in this file on `claude/research-heldout`.
 
 ### dev_work.jsonl
 
@@ -197,3 +199,144 @@ Dev sets below. Held-out totals: heldout_work 200 docs, 4,326 gold spans (2,677 
 | indirect | state | 269 |
 | indirect | time | 27 |
 
+Held-out v1 per-label tables are in this file on `claude/research-heldout` (totals: heldout_work 4,326 spans, 2,677 direct; heldout_finance_v2 4,111 spans, 2,544 direct).
+
+## v2 HARD sets (data engineer, 18 Dec 2026, second round)
+
+Made because the v1 template values are too easy for the models (v1 direct recall 99-100%). Same construction
+guarantees as v1 (offsets recorded at write time, `validate_eval.py` passes, dev/held-out from separate generator files
+with different templates, other half of the value pools, different seeds). Shared hardening helpers:
+`data/tools/synth_hard.py`.
+
+| Set | Role | Branch | Docs | Seed | Generator |
+|---|---|---|---:|---:|---|
+| `dev_work_hard` | dev | claude/research-data | 200 | 20261220 | `data/tools/gen_work_hard.py` |
+| `dev_finance_hard` | dev | claude/research-data | 200 | 20261221 | `data/tools/gen_finance_hard.py` |
+| `heldout_work_hard` | **held-out** | claude/research-heldout only | 200 | 9047113 | `data/tools/heldout/gen_work_hard_ho.py` |
+| `heldout_finance_hard` | **held-out** | claude/research-heldout only | 200 | 3316580 | `data/tools/heldout/gen_finance_hard_ho.py` |
+
+Overlap of gold name / company / street / email values between each dev and held-out hard twin: 0, apart from
+2-3 letter initials (unavoidable: "AS", "C.G."). One held-out template had hard-coded a dev-pool company; it was
+replaced before any evaluation.
+
+**What is harder, and how it is labelled (additions to the v1 policy above):**
+
+| Phenomenon | Example (synthetic) | Gold |
+|---|---|---|
+| nickname / short first name | "Cos", "Dar" | first_name |
+| initials | "DL", "M.O." (2-letter initials are deliberately ambiguous: "OS", "IT") | name |
+| "Last, First" and "F. Last" | "Okafor, Marguerite", "M. Okafor" | name |
+| lower-case / upper-case names | "orla frobisher", "DAGNY MOREAU" | name |
+| obfuscated email | "jane dot doe at acme dot com", "jdoe[at]acme[dot]com" | email (whole obfuscated string) |
+| spaced / extension / international phones | "8 8 7 5 9 3 8 1 1 2", "466-689-7265 x453", "+49 30 37861751" | phone_number |
+| personal URLs | LinkedIn, Calendly, personal OneDrive/SharePoint links | url (whole URL) |
+| file paths | `C:\Users\<login>\...\Offer_<First>_<Last>_2026.pdf` | login → user_name, `First_Last` → name |
+| wrapped identifiers | IBAN / SSN / NI / account / VIN broken by a line break or across two chat messages | one span containing the break (or one span per message part) |
+| typos and OCR noise | "Emri", "Softwarc", "O4/20" | the gold value is the noisy string as written; OCR noise is length-preserving, applied after build |
+| non-US IDs | Indian PAN, GSTIN, UK UTR, German Steuer-ID, EU VAT → tax_id; Aadhaar (also masked), UK NI, EU ID card → national_id; IFSC, UK sort code → bank_routing_number | as shown |
+| non-US addresses | EU street + postcode + city + country; Indian flat/apartment/road lines | street_address / postcode / city / state / country |
+| **traps (NOT gold)** | ID-shaped codes ("PN 512-44-0921", "build 645.680.5706", "HS code 4503.79.76", ISINs, PO/order/case numbers), tools and public companies used as products ("Microsoft Teams", "Workday", "Visa", "Apple Pay", "Amazon Web Services"), eponyms ("the Turing room", "Murphy's law", "a Benjamin Franklin quote"), generic roles ("the CFO", "our auditor", "IT"), pronouns in signatures, road intersections in claim notes | – |
+
+Document types (`doc_type` on every row; same names in dev and held-out, different templates):
+work: email_thread 35, chat_log 30, meeting_notes 25, hr_record 20, comp_table 20, perf_review 15, it_ticket 20,
+expense_report 15, offer_letter 20. Finance: payment_message 30, bank_statement 25, kyc_form 25, loan_application 25,
+client_chat 20, invoice 20, swift_mt103 + iso20022_xml 20 (dev split at random, held-out 10 + 10), tax_w2 + tax_1099 15,
+insurance_claim 20 (held-out finance: same nine families).
+
+**doc_type backfill.** Every row in every `data/eval/*.jsonl` set now has `doc_type` (`data/tools/add_doc_type.py`):
+Gretel finance sets copy the source `document_type` already stored in `domain`; eval_adversarial uses its `template`;
+eval_nemotron_fin looks up `document_type` by uid in nvidia/Nemotron-PII (test split) via the HF datasets-server.
+Metadata only; ids, text and spans verified byte-identical before/after; no held-out text was read or printed.
+
+### v2 hard counts (from `data/tools/label_stats.py`)
+
+### dev_work_hard.jsonl
+
+200 docs, 141,042 chars (mean 705), 4100 gold spans: 2886 direct, 1214 indirect
+
+| doc_type | docs |
+|---|---:|
+| chat_log | 30 |
+| comp_table | 20 |
+| email_thread | 35 |
+| expense_report | 15 |
+| hr_record | 20 |
+| it_ticket | 20 |
+| meeting_notes | 25 |
+| offer_letter | 20 |
+| perf_review | 15 |
+
+| tier | label | spans |
+|---|---|---:|
+| direct | account_number | 20 |
+| direct | bank_routing_number | 20 |
+| direct | credit_debit_card | 15 |
+| direct | date_of_birth | 20 |
+| direct | email | 200 |
+| direct | employee_id | 20 |
+| direct | first_name | 653 |
+| direct | ipv4 | 58 |
+| direct | name | 952 |
+| direct | national_id | 92 |
+| direct | phone_number | 152 |
+| direct | ssn | 47 |
+| direct | street_address | 83 |
+| direct | tax_id | 35 |
+| direct | url | 88 |
+| direct | user_name | 431 |
+| indirect | city | 83 |
+| indirect | company | 99 |
+| indirect | date | 331 |
+| indirect | date_time | 143 |
+| indirect | occupation | 114 |
+| indirect | postcode | 55 |
+| indirect | state | 40 |
+| indirect | time | 349 |
+
+### dev_finance_hard.jsonl
+
+200 docs, 111,769 chars (mean 558), 3140 gold spans: 1946 direct, 1194 indirect
+
+| doc_type | docs |
+|---|---:|
+| bank_statement | 25 |
+| client_chat | 20 |
+| insurance_claim | 20 |
+| invoice | 20 |
+| iso20022_xml | 11 |
+| kyc_form | 25 |
+| loan_application | 25 |
+| payment_message | 30 |
+| swift_mt103 | 9 |
+| tax_1099 | 6 |
+| tax_w2 | 9 |
+
+| tier | label | spans |
+|---|---|---:|
+| direct | account_number | 123 |
+| direct | bank_routing_number | 41 |
+| direct | customer_id | 20 |
+| direct | date_of_birth | 25 |
+| direct | email | 106 |
+| direct | first_name | 358 |
+| direct | iban | 84 |
+| direct | last_name | 9 |
+| direct | license_plate | 20 |
+| direct | name | 655 |
+| direct | national_id | 25 |
+| direct | phone_number | 153 |
+| direct | ssn | 48 |
+| direct | street_address | 145 |
+| direct | swift_bic | 50 |
+| direct | tax_id | 64 |
+| direct | vehicle_identifier | 20 |
+| indirect | city | 136 |
+| indirect | company | 246 |
+| indirect | country | 14 |
+| indirect | date | 467 |
+| indirect | date_time | 131 |
+| indirect | occupation | 25 |
+| indirect | postcode | 110 |
+| indirect | state | 65 |
+
+Held-out hard totals: heldout_work_hard 200 docs, 3,741 spans (2,691 direct, 1,050 indirect); heldout_finance_hard 200 docs, 3,626 spans (2,330 direct, 1,296 indirect). Per-label tables on `claude/research-heldout`.

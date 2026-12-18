@@ -1,18 +1,33 @@
 # Dev baseline (Standard mode, before any change)
 
-Generated 2026-12-18 08:02 UTC by `data/tools/run_baseline.py --mode standard` (shipped `redactd.pipeline.Pipeline`, metrics from `bench/score.py`). Numbers only; no document text. Recall @50/@90 = share of gold entities with ≥50% / ≥90% of their characters redacted. Doc-direct = share of documents with every direct identifier caught (@50). Char / span precision and FPs per 1k chars count predictions outside any gold span. Type accuracy = coarse type of the covering prediction matches the gold label's.
+Generated 2026-12-18 08:15 UTC by `data/tools/run_baseline.py --mode standard` (shipped `redactd.pipeline.Pipeline`, metrics from `bench/score.py`). Numbers only; no document text. Recall @50/@90 = share of gold entities with ≥50% / ≥90% of their characters redacted. Doc-direct = share of documents with every direct identifier caught (@50). Char / span precision and FPs per 1k chars count predictions outside any gold span. Type accuracy = coarse type of the covering prediction matches the gold label's.
 
 ## Summary (raw gold)
 
 | Set | Docs | Direct n | Direct @50 | Direct @90 | Indirect n | Indirect @50 | Indirect @90 | Doc-direct | Char P | Span P | FP / 1k chars | Type acc | Over-redaction |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| dev_work_hard | 200 | 2886 | 98.2 | 93.9 | 1214 | 100.0 | 100.0 | 83.5 | 77.8 | 69.6 | 12.308 | 90.7 | 1.266 |
+| dev_finance_hard | 200 | 1946 | 99.5 | 96.7 | 1194 | 98.8 | 97.7 | 95.5 | 67.6 | 54.1 | 21.741 | 90.7 | 1.452 |
 | dev_work | 200 | 2503 | 100.0 | 99.9 | 1814 | 99.8 | 98.7 | 99.5 | 81.3 | 70.2 | 11.045 | 97.7 | 1.225 |
 | dev_finance_v2 | 200 | 2136 | 98.8 | 98.7 | 1688 | 99.1 | 98.5 | 95.5 | 66.8 | 55.3 | 18.196 | 93.5 | 1.485 |
+
+## All-mentions entity recall (raw gold)
+
+Mentions grouped by exact string within a document (TAB-style lower bound; no co-reference across surface forms). An entity counts only if every mention is ≥50% masked.
+
+| Set | Direct entities | Direct mentions | Direct all-mentions recall | Indirect entities | Indirect all-mentions recall |
+|---|---:|---:|---:|---:|---:|
+| dev_work_hard | 2373 | 2886 | 98.0 | 1191 | 100.0 |
+| dev_finance_hard | 1828 | 1946 | 99.5 | 1155 | 98.8 |
+| dev_work | 1722 | 2503 | 99.9 | 1668 | 99.8 |
+| dev_finance_v2 | 2106 | 2136 | 98.9 | 1645 | 99.1 |
 
 ## Policy-adjusted gold (`bench/gold_policy.py`)
 
 | Set | Direct @50 | Direct @90 | Indirect @50 | Indirect @90 | Doc-direct | Char P | Span P | FP / 1k chars |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
+| dev_work_hard | 98.2 | 93.9 | 100.0 | 100.0 | 84.0 | 77.8 | 69.6 | 12.308 |
+| dev_finance_hard | 99.5 | 96.7 | 98.8 | 97.7 | 95.5 | 67.6 | 54.1 | 21.741 |
 | dev_work | 100.0 | 99.9 | 99.9 | 98.8 | 99.5 | 81.3 | 70.1 | 11.076 |
 | dev_finance_v2 | 98.8 | 98.7 | 99.1 | 98.5 | 95.5 | 66.8 | 55.3 | 18.196 |
 
@@ -20,8 +35,99 @@ Generated 2026-12-18 08:02 UTC by `data/tools/run_baseline.py --mode standard` (
 
 | Set | Gold direct values still in output | of | Docs affected | leak_check failures |
 |---|---:|---:|---:|---:|
+| dev_work_hard | 31 | 2373 | 25 / 200 | 0 |
+| dev_finance_hard | 11 | 1828 | 11 / 200 | 0 |
 | dev_work | 0 | 1722 | 0 / 200 | 0 |
 | dev_finance_v2 | 24 | 2106 | 8 / 200 | 0 |
+
+## dev_work_hard: by document type (raw)
+
+| doc_type | Direct n | Direct @50 | Direct @90 | Indirect @50 | Indirect @90 | Char P | FP / 1k chars |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| chat_log | 610 | 98.4 | 96.6 | 100.0 | 100.0 | 77.8 | 14.248 |
+| comp_table | 218 | 92.7 | 74.3 | 100.0 | 100.0 | 83.3 | 9.684 |
+| email_thread | 731 | 98.9 | 94.1 | 100.0 | 100.0 | 86.6 | 9.267 |
+| expense_report | 90 | 100.0 | 100.0 | 100.0 | 100.0 | 73.8 | 14.881 |
+| hr_record | 220 | 100.0 | 100.0 | 100.0 | 100.0 | 73.5 | 11.308 |
+| it_ticket | 334 | 100.0 | 100.0 | 100.0 | 100.0 | 62.7 | 20.02 |
+| meeting_notes | 325 | 95.7 | 89.2 | 100.0 | 100.0 | 73.1 | 13.524 |
+| offer_letter | 240 | 98.8 | 92.1 | 100.0 | 100.0 | 87.3 | 7.39 |
+| perf_review | 118 | 98.3 | 98.3 | 100.0 | 100.0 | 64.8 | 15.424 |
+
+### dev_work_hard: recall by gold label
+
+| tier:label | n | @50 | @90 |
+|---|---:|---:|---:|
+| direct:account_number | 20 | 100.0 | 100.0 |
+| direct:bank_routing_number | 20 | 100.0 | 100.0 |
+| direct:credit_debit_card | 15 | 100.0 | 100.0 |
+| direct:date_of_birth | 20 | 100.0 | 100.0 |
+| direct:email | 200 | 100.0 | 77.5 |
+| direct:employee_id | 20 | 100.0 | 100.0 |
+| direct:first_name | 653 | 99.4 | 99.4 |
+| direct:ipv4 | 58 | 100.0 | 100.0 |
+| direct:name | 952 | 97.6 | 94.0 |
+| direct:national_id | 92 | 83.7 | 62.0 |
+| direct:phone_number | 152 | 96.0 | 94.1 |
+| direct:ssn | 47 | 100.0 | 78.7 |
+| direct:street_address | 83 | 100.0 | 100.0 |
+| direct:tax_id | 35 | 100.0 | 100.0 |
+| direct:url | 88 | 100.0 | 100.0 |
+| direct:user_name | 431 | 98.8 | 96.3 |
+| indirect:city | 83 | 100.0 | 100.0 |
+| indirect:company | 99 | 100.0 | 100.0 |
+| indirect:date | 331 | 100.0 | 100.0 |
+| indirect:date_time | 143 | 100.0 | 100.0 |
+| indirect:occupation | 114 | 100.0 | 100.0 |
+| indirect:postcode | 55 | 100.0 | 100.0 |
+| indirect:state | 40 | 100.0 | 100.0 |
+| indirect:time | 349 | 100.0 | 100.0 |
+
+## dev_finance_hard: by document type (raw)
+
+| doc_type | Direct n | Direct @50 | Direct @90 | Indirect @50 | Indirect @90 | Char P | FP / 1k chars |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| bank_statement | 205 | 100.0 | 99.0 | 96.9 | 93.5 | 52.5 | 36.899 |
+| client_chat | 282 | 100.0 | 100.0 | 100.0 | 100.0 | 86.7 | 7.032 |
+| insurance_claim | 220 | 98.6 | 91.8 | 100.0 | 100.0 | 65.8 | 14.691 |
+| invoice | 160 | 100.0 | 90.0 | 98.0 | 97.0 | 75.0 | 18.098 |
+| iso20022_xml | 55 | 100.0 | 100.0 | 100.0 | 100.0 | 33.2 | 52.937 |
+| kyc_form | 286 | 100.0 | 99.7 | 100.0 | 100.0 | 71.3 | 20.469 |
+| loan_application | 275 | 98.9 | 97.8 | 100.0 | 100.0 | 68.0 | 22.992 |
+| payment_message | 316 | 99.1 | 93.3 | 100.0 | 100.0 | 76.0 | 12.103 |
+| swift_mt103 | 63 | 100.0 | 100.0 | 100.0 | 100.0 | 67.8 | 36.483 |
+| tax_1099 | 30 | 100.0 | 100.0 | 100.0 | 100.0 | 71.7 | 21.168 |
+| tax_w2 | 54 | 100.0 | 100.0 | 100.0 | 100.0 | 65.1 | 38.214 |
+
+### dev_finance_hard: recall by gold label
+
+| tier:label | n | @50 | @90 |
+|---|---:|---:|---:|
+| direct:account_number | 123 | 100.0 | 100.0 |
+| direct:bank_routing_number | 41 | 100.0 | 100.0 |
+| direct:customer_id | 20 | 100.0 | 100.0 |
+| direct:date_of_birth | 25 | 100.0 | 100.0 |
+| direct:email | 106 | 100.0 | 57.6 |
+| direct:first_name | 358 | 99.7 | 99.7 |
+| direct:iban | 84 | 100.0 | 100.0 |
+| direct:last_name | 9 | 100.0 | 100.0 |
+| direct:license_plate | 20 | 100.0 | 100.0 |
+| direct:name | 655 | 99.5 | 98.9 |
+| direct:national_id | 25 | 100.0 | 100.0 |
+| direct:phone_number | 153 | 96.7 | 94.1 |
+| direct:ssn | 48 | 100.0 | 100.0 |
+| direct:street_address | 145 | 100.0 | 98.6 |
+| direct:swift_bic | 50 | 100.0 | 100.0 |
+| direct:tax_id | 64 | 100.0 | 100.0 |
+| direct:vehicle_identifier | 20 | 100.0 | 100.0 |
+| indirect:city | 136 | 100.0 | 100.0 |
+| indirect:company | 246 | 95.9 | 91.5 |
+| indirect:country | 14 | 100.0 | 100.0 |
+| indirect:date | 467 | 99.1 | 98.5 |
+| indirect:date_time | 131 | 100.0 | 100.0 |
+| indirect:occupation | 25 | 100.0 | 100.0 |
+| indirect:postcode | 110 | 100.0 | 100.0 |
+| indirect:state | 65 | 100.0 | 100.0 |
 
 ## dev_work: by document type (raw)
 
@@ -128,13 +234,12 @@ Generated 2026-12-18 08:02 UTC by `data/tools/run_baseline.py --mode standard` (
 
 ## Reading these numbers
 
-- DEV sets: inspect and tune freely. Held-out twins (different templates, disjoint value pools) are on
-  `claude/research-heldout`, baselined there in `research/evals/baseline_heldout.md` (evaluator only).
-- Template-generated values are easier for the models than real documents: direct recall here is a regression floor,
-  not a real-world claim. The sets are most useful for precision (FPs per 1k chars, span precision), structured formats
-  (NACHA, ISO 20022 XML, MT103, CSV/TSV exports) and type accuracy, and for the work pack's look-alike non-PII.
-- Gold policy: `research/data/DATASHEET.md`. Salaries, ticket/invoice/claim references, product and team names,
-  tickers/CUSIPs and reporting periods are NOT gold, so redacting them counts as a false positive.
-- Code at commit 78791e9 (program branch); models from `scripts/fetch_models.sh`. Per-miss detail for dev:
-  `python bench/report.py --mode standard --sets dev_work --miss` after adding the set name to `bench/report.py` SETS,
-  or score directly with `data/tools/run_baseline.py`.
+- DEV sets: inspect and tune freely. Held-out twins (separate generators, different templates, disjoint value pools)
+  are on `claude/research-heldout`, baselined there in `research/evals/baseline_heldout.md` (evaluator only).
+- `*_hard` sets (v2) carry the realistic difficulty: surface-form variants (nicknames, initials, "Last, First"),
+  obfuscated emails, spaced / international phones, wrapped identifiers, personal URLs and file paths, OCR noise,
+  non-US IDs and addresses, and look-alike traps that are NOT gold. v1 sets are template-easy: a regression floor.
+- All-mentions recall groups gold mentions by exact string within a document (TAB-style lower bound, no cross-form
+  co-reference). Gold policy: `research/data/DATASHEET.md`. Code = program branch at 41218a8.
+- Per-miss detail on dev: score with `data/tools/run_baseline.py` (numbers) or add the set to `bench/report.py` SETS and
+  run `--miss`.
