@@ -4,7 +4,7 @@
 
 Checks per document: unique id; spans inside the text; text[start:end] non-empty with no outer whitespace; label in
 redactd.coarse.COARSE; tier equals bench/taxonomy.tier(label); no overlapping spans; and consistency: every other
-whole-word occurrence of a gold DIRECT value (>= 4 chars) must also be inside a gold span. Prints counts only
+whole-word occurrence of a gold DIRECT value (>= 4 chars) must also be inside gold spans (whitespace between adjacent spans, e.g. first + last name, is allowed). Prints counts only
 (never document text) and exits non-zero on any error. The generators additionally assert text[start:end] == value
 for every span as it is written (data/tools/synth_common.Doc.build).
 """
@@ -37,7 +37,7 @@ def check(path):
             v = t[s["start"]:s["end"]]
             if len(v) < 4: continue
             for m in re.finditer(r"(?<![\w.@-])" + re.escape(v) + r"(?![\w@-]|\.\w)", t):
-                if not all(cover[m.start():m.end()]): err(f"unlabelled repeat of a gold direct value ({s['label']})")
+                if not all(cover[i] or t[i].isspace() for i in range(m.start(), m.end())): err(f"unlabelled repeat of a gold direct value ({s['label']})")
     return n, errs
 
 if __name__ == "__main__":
