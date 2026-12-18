@@ -19,3 +19,4 @@
 | 2026-12-18 | H13 (recall on hard text) opened: doc-level direct recall is 81-87% on the hard sets vs 99% on v1 | Data engineer baselines |
 | 2026-12-18 | B10 field dictionary accepted as H4 input; H4 to classify by party-vs-agent role (ISO 20022 ancestor, FIX PartyRole), not by leaf tag | Scout B10: current rules tag bank/agent names and addresses as personal |
 | 2026-12-18 | OWNER DECISION PENDING: are institutional identifiers (bank BICs, ABA routing numbers, employer EINs, bank-side accounts in MT 53B/57B) personal? Today they are gold direct types | Specs say not personal; changing it changes gold and the direct denominator |
+| 2026-12-18 | All three workers stopped at 08:20-08:47 UTC on the account's monthly spend limit (429 usage_limit_reached); no new commits since. Experimenter A's H1 ELECTRA verifier and H6 harness exist only in its container (never pushed) | Supervisor check-in 12:48 UTC; restart needs the owner's go-ahead on spend |

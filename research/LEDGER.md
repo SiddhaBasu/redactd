@@ -5,7 +5,7 @@ Owner abbreviations: SUP supervisor, SCO scout, EXA experimenter A, DAT data eng
 
 | ID | Hypothesis | Owner | Status | Keep if (dev) | Kill if | Latest result |
 |---|---|---|---|---|---|---|
-| H1 | Second-stage verifier un-redacts low-risk false positives (finding + ±64 chars context); never drops rule/checksum-backed direct identifiers | EXA | proposed | ≥40% FP spans removed at ≤0.1 pt direct and ≤0.3 pt indirect recall lost | <20% removed at that cost | – |
+| H1 | Second-stage verifier un-redacts low-risk false positives (finding + ±64 chars context); never drops rule/checksum-backed direct identifiers | EXA | in progress (stalled) | ≥40% FP spans removed at ≤0.1 pt direct and ≤0.3 pt indirect recall lost | <20% removed at that cost | – |
 | H2 | Adversarial loop: mine verifier errors, generate look-alikes, retrain; attacker tries re-identification | EXA (after H1) | proposed | ≥10% relative gain in FPs removed, no recall loss | no gain after 2 rounds | – |
 | H3 | Retrain Standard model with separate HEALTH label + field-name negatives | SUP (needs GPU OK) | parked | DEMOGRAPHIC FPs −50% at equal recall | < −20% | – |
 | H4 | Structure-aware parsing (CSV/JSON/XML/key-value/EDI/FIX/SWIFT) types values by field name | unassigned (top priority for next worker) | proposed | indirect +2 pt and precision +10 pt on structured dev | under half of that | – |
