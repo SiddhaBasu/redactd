@@ -73,7 +73,7 @@ def main():
     ap.add_argument("--epochs", type=int, default=3); ap.add_argument("--eval"); ap.add_argument("--types", default="lowrisk")
     ap.add_argument("--stack", action="store_true"); ap.add_argument("--tag", default="")
     a = ap.parse_args(); t0 = time.time()
-    docs = D.load(a.mode, policy=a.policy); R = D.rows(docs); fold = folds(docs, R)
+    docs = D.load(a.mode, D.OLD_DEV, policy=a.policy); R = D.rows(docs); fold = folds(docs, R)
     y = np.array([r[4] for r in R]); prot = np.array([r[5] for r in R])
     if not a.eval:
         X = inputs(docs, R); oof = np.ones(len(R))
