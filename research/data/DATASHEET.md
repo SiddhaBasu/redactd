@@ -340,3 +340,14 @@ Metadata only; ids, text and spans verified byte-identical before/after; no held
 | indirect | state | 65 |
 
 Held-out hard totals: heldout_work_hard 200 docs, 3,741 spans (2,691 direct, 1,050 indirect); heldout_finance_hard 200 docs, 3,626 spans (2,330 direct, 1,296 indirect). Per-label tables on `claude/research-heldout`.
+
+## Id hygiene (18 Dec 2026)
+
+- DEV sets: `eval_nemotron_fin` had 2 duplicate ids and `dev_nemotron_fin_structured` had 1. In each case they were
+  two different Nemotron-PII test documents sharing one source `uid`, not repeated documents. `data/tools/dedupe_ids.py` appended
+  `__dup1` to the later row's id; text, spans, other fields and line order are unchanged. The `doc_type` backfill for
+  these rows was re-checked against the source by exact text match: both documents of each pair have the same
+  document_type, so no change was needed.
+- Held-out sets (ids counted only, nothing changed): eval_nemotron_fin_structured 7 duplicate ids; eval_gretel_fin_holdout,
+  eval_fin_holdout2, eval_gretel_en, eval_nemotron_med, heldout_work, heldout_finance_v2, heldout_work_hard,
+  heldout_finance_hard: 0. All synthetic sets of ours: 0.
