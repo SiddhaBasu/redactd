@@ -3,6 +3,7 @@
 // implementations on the same inputs and requires identical output.
 // Only ASCII character classes are used for boundary logic so Python and JavaScript agree.
 import { SPEC } from "./rules.ts";
+import { analyse, roleAt, type Range } from "./structure.ts";
 import { DEFAULT_OPTIONS, type Options, type OutputStyle, type PiiType, type Span } from "./types.ts";
 
 const LEX = SPEC.lexicon;
@@ -145,6 +146,7 @@ const LABEL_RX = /^(?:[A-Za-z]|[A-Z]+(?: [A-Z]+)*)$/;   // "CVV", "SWIFT BIC", "
 /** Shape checks for findings that ONLY a model made (no rule agrees). Mirrors redactd/post.py implausible(). */
 export function implausible(v: string, sp: Span): boolean {
   if (sp.source === "rules" || (sp.sources ?? []).includes("rules")) return false;
+  if ((sp.why ?? []).includes(TRIM_WHY)) return false;   // a value cut off a field name ("?32JOHN DOE" -> "JOHN DOE") is not a label
   v = strip(v);
   if (sp.type === "DATE") return !DATE_CUE_RX.test(v) || DURATION_RX.test(v);
   if (sp.type === "SECRET") return LABEL_RX.test(v);
@@ -353,6 +355,65 @@ function closeLeaks(text: string, spans: Span[]): Span[] {
   return spans;
 }
 
+// ---------------------------------------------------------------- structure: markup names and institution slots
+export const TRIM_WHY = "trimmed off a markup name";
+const ruled = (sp: Span) => sp.source === "rules" || (sp.sources ?? []).includes("rules");
+
+/** Drop model findings that lie wholly inside markup names; cut the masked characters off partial overlaps and keep the
+ *  value pieces. Rule-backed, manual and custom findings are never touched. Mirrors redactd/post.py apply_mask(). */
+export function applyMask(text: string, spans: Span[], mask: Range[]): Span[] {
+  if (!mask.length) return spans;
+  const out: Span[] = [];
+  for (const sp of spans) {
+    if (ruled(sp) || sp.source === "manual" || sp.source === "custom") { out.push(sp); continue; }
+    let lo = 0, hi = mask.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (mask[mid][0] <= sp.start) lo = mid + 1; else hi = mid; }
+    let i = Math.max(0, lo - 1); const pieces: [number, number][] = []; let cur = sp.start;
+    while (i < mask.length && mask[i][0] < sp.end) {
+      const [a, b] = mask[i];
+      if (b > cur) { if (a > cur) pieces.push([cur, Math.min(a, sp.end)]); cur = Math.max(cur, b); }
+      i++;
+    }
+    if (cur < sp.end) pieces.push([cur, sp.end]);
+    if (pieces.length === 1 && pieces[0][0] === sp.start && pieces[0][1] === sp.end) { out.push(sp); continue; }
+    for (const [a0, b0] of pieces) {
+      const [a, b] = trimBounds(text, a0, b0);
+      if (b > a && hasAlnum(text.slice(a, b))) out.push(mk(a, b, sp.type, sp.source, sp.score ?? null, sp.label, [...(sp.why ?? []), TRIM_WHY], [...(sp.sources ?? [])]));
+    }
+  }
+  return out;
+}
+
+/** Mask ranges that no rule finding overlaps (sorted sweep). Mirrors redactd/post.py _unruled_mask(). */
+function unruledMask(mask: Range[], rule: Range[]): Range[] {
+  rule = [...rule].sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  const pmax: number[] = []; let m = -1;
+  for (const [, b] of rule) { m = Math.max(m, b); pmax.push(m); }
+  return mask.filter(([a, b]) => {
+    let lo = 0, hi = rule.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (rule[mid][0] < b) lo = mid + 1; else hi = mid; }
+    return lo === 0 || pmax[lo - 1] <= a;
+  });
+}
+
+const INSTITUTION_KEEP_TYPES = new Set(["NAME", "ORG", "ADDRESS", "FIN_ID", "GOV_ID"]);
+/** Findings wholly inside an institution slot: person-name findings become ORG; with institutionIds "keep", names,
+ *  addresses and identifiers there are left visible. Mirrors redactd/post.py apply_roles(). */
+function applyRoles(spans: Span[], st: ReturnType<typeof analyse>, institutionIds: string): Span[] {
+  if (!st.regions.length) return spans;
+  const res: Span[] = [];
+  for (let sp of spans) {
+    const inst = roleAt(st, sp.start, sp.end) === "institution" && roleAt(st, sp.start, sp.start + 1) === "institution"
+      && roleAt(st, sp.end - 1, sp.end) === "institution";
+    if (inst) {
+      if (institutionIds === "keep" && INSTITUTION_KEEP_TYPES.has(sp.type)) continue;
+      if (sp.type === "NAME") sp = mk(sp.start, sp.end, "ORG", sp.source, sp.score ?? null, sp.label, [...(sp.why ?? []), "institution slot"], sp.sources ?? []);
+    }
+    res.push(sp);
+  }
+  return res;
+}
+
 // ---------------------------------------------------------------- the whole post-processing chain
 export function finalize(text: string, raw: Span[], opts: Partial<Options> = {}): Span[] {
   const o: Options = { ...DEFAULT_OPTIONS, ...opts };
@@ -364,10 +425,22 @@ export function finalize(text: string, raw: Span[], opts: Partial<Options> = {})
     if (sp.source !== "manual" && sp.source !== "custom") [s, e] = snapDigits(text, s, e);
     kept.push(mk(s, e, sp.type, sp.source, sp.score ?? null, sp.label, [...(sp.why ?? [])], [...(sp.sources ?? [])]));
   }
-  const merged = mergeSpans(text, dropUnsupported(outsidePlaceholders(text, kept), o)).filter((sp) => passesFilters(text, sp, o, allow));
-  let out = outsidePlaceholders(text, propagate(text, merged)).filter((sp) => passesFilters(text, sp, o, allow));
+  // structure: field names of recognised formats are never redacted (a mask range a rule finding overlaps is dropped from
+  // the mask); the mask is applied again after propagation and leak closing so neither can write into a field name
+  const st = o.structure ? analyse(text, "vocab", kept.filter(ruled).map((sp) => [sp.start, sp.end] as Range)) : null;
+  const mask: Range[] = st ? unruledMask(st.mask, kept.filter(ruled).map((sp) => [sp.start, sp.end] as Range)) : [];
+  const merged = mergeSpans(text, dropUnsupported(outsidePlaceholders(text, applyMask(text, kept, mask)), o)).filter((sp) => passesFilters(text, sp, o, allow));
+  let out = outsidePlaceholders(text, applyMask(text, propagate(text, merged), mask)).filter((sp) => passesFilters(text, sp, o, allow));
+  if (mask.length) out = mergeSpans(text, out);
   out = closeLeaks(text, out);
+  // the mask must not re-open a leak: a value still redacted anywhere is redacted at every occurrence, field names included
+  if (mask.length) out = closeLeaks(text, applyMask(text, out, mask));
   out = applyTerms(text, out, o.customTerms, o.allowTerms);
+  if (st) {
+    out = applyRoles(out, st, o.institutionIds);
+    // "keep" leaves institution slots visible only for values not redacted anywhere else (zero-leak invariant)
+    if (o.institutionIds === "keep") out = closeLeaks(text, out);
+  }
   if (o.keepLast4) out = keepLast4(text, out);
   const res: Span[] = [];
   for (const sp of out) {

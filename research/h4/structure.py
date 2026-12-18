@@ -16,12 +16,19 @@ from dataclasses import dataclass, field
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "../.."))
 
+# ASCII-only character classes everywhere, so the TypeScript port (structure.ts) agrees on any input.
+def _alpha(c): return ("a" <= c <= "z") or ("A" <= c <= "Z")
+def _digit(c): return "0" <= c <= "9"
+WS = " \t\r\n"
+_UP = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; _LOW_T = str.maketrans(_UP, _UP.lower())
+def _lower(s): return s.translate(_LOW_T)          # ASCII-only lower-casing (JS toLowerCase differs on some non-ASCII)
+
 # ---------------------------------------------------------------- vocabularies (from B10 + B13 only)
 def _camel_tokens(s):
     return set(re.findall(r"[A-Z][A-Za-z0-9]*[a-z0-9][A-Za-z0-9]*|[A-Z]{2,}[0-9]*", s))
 
 def _snake(k: str) -> str:
-    k = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", k.strip()); return re.sub(r"[\s\-.]+", "_", k).lower().strip("_")
+    k = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", k.strip(WS)); return _lower(re.sub(r"[ \t\r\n\-.]+", "_", k)).strip("_")
 
 def _load_vocab():
     d = json.load(open(os.path.join(ROOT, "research/data/field_dictionary.json")))
@@ -65,6 +72,10 @@ class Structure:
     mask: list = field(default_factory=list)
     regions: list = field(default_factory=list)
 
+def export_vocab():
+    """Everything structure.ts needs, as JSON (generated; test_structure checks it is not stale)."""
+    return {"_generated_by": "python research/h4/structure.py --export", "XML_VOCAB": sorted(XML_VOCAB), "KEY_VOCAB": sorted(KEY_VOCAB)}
+
 def _key_role(k):
     k = _snake(k)
     if k in KEY_INST or any(k.startswith(p + "_") for p in ("employer", "bank", "institution", "agent")): return "institution"
@@ -76,9 +87,10 @@ def _key_in_vocab(k):
     return k in KEY_VOCAB or any(k.endswith("_" + v) for v in KEY_VOCAB if v)
 
 # ---------------------------------------------------------------- XML
+
 def _name_end(t, i):
     n = len(t)
-    while i < n and (t[i].isalnum() or t[i] in "_:.-"): i += 1
+    while i < n and (_alpha(t[i]) or _digit(t[i]) or t[i] in "_:.-"): i += 1
     return i
 
 def scan_xml(t, st, variant):
@@ -92,13 +104,13 @@ def scan_xml(t, st, variant):
             if t.startswith("<?xml", i): toks.append(("pi", None, i, j, i, j, []))
             i = j; continue
         close = c == "/"; s = i + 2 if close else i + 1
-        if s >= n or not (t[s].isalpha() or t[s] == "_"): i += 1; continue
+        if s >= n or not (_alpha(t[s]) or t[s] == "_"): i += 1; continue
         e = _name_end(t, s); name = t[s:e]; attrs = []; j = e; ok = False
         while j < n:
             while j < n and t[j] in " \t\r\n": j += 1
             if j < n and t[j] == ">": j += 1; ok = True; kind = "close" if close else "open"; break
             if j + 1 < n and t[j] == "/" and t[j + 1] == ">": j += 2; ok = True; kind = "self"; break
-            if j < n and (t[j].isalpha() or t[j] == "_") and not close:
+            if j < n and (_alpha(t[j]) or t[j] == "_") and not close:
                 a_s = j; a_e = _name_end(t, j); j = a_e
                 while j < n and t[j] in " \t": j += 1
                 if j < n and t[j] == "=":
@@ -163,7 +175,7 @@ def scan_xml(t, st, variant):
 
 # ---------------------------------------------------------------- JSON
 def scan_json(t, st, variant):
-    s = t.lstrip()
+    s = t.lstrip(WS)
     if not s or s[0] not in "{[": return
     n = len(t); i = 0; ctx = []   # stack of (container, key-at-entry)
     pending = None; keys = []; strs = []
@@ -182,9 +194,9 @@ def scan_json(t, st, variant):
             if ctx: ctx.pop()
             pending = None
         elif c == ",": pending = None if ctx and ctx[-1][0] == "{" else pending
-        elif c.isdigit() or c == "-":
+        elif _digit(c) or c == "-":
             j = i
-            while j < n and (t[j].isdigit() or t[j] in "-+.eE"): j += 1
+            while j < n and (_digit(t[j]) or t[j] in "-+.eE"): j += 1
             strs.append((i, j, [x[1] for x in ctx] + [pending])); i = j; continue
         i += 1
     if not keys: return
@@ -235,34 +247,46 @@ def scan_csv(t, st, variant, rule_spans):
         i = j
 
 # ---------------------------------------------------------------- SWIFT MT
+def _lines(t):
+    """[(start, line)] split on \n only (JS and Python agree)."""
+    out = []; pos = 0
+    for ln in t.split("\n"): out.append((pos, ln)); pos += len(ln) + 1
+    return out
+
+_MT_TAG = re.compile(r":([0-9]{2}[A-Z]?):", re.ASCII)
 def scan_swift(t, st):
-    if not (t.lstrip().startswith("{1:") or "{4:" in t or len(re.findall(r"(?m)^:\d{2}[A-Z]?:", t)) >= 3): return
+    L = _lines(t)
+    fields = []
+    for pos, ln in L:
+        m = _MT_TAG.match(ln)
+        if m: fields.append((pos, pos + m.end(), m.group(1)))
+    if not (t.lstrip(WS).startswith("{1:") or "{4:" in t or len(fields) >= 3): return
     st.fmt.append("swift")
-    for m in re.finditer(r"\{\d{1,3}:", t): st.mask.append((m.start(), m.end()))
-    for m in re.finditer(r"(?m)^-\}", t): st.mask.append((m.start(), m.end()))
-    # header blocks 1 and 2 carry sender/receiver BICs -> institution
+    for m in re.finditer(r"\{[0-9]{1,3}:", t, re.ASCII): st.mask.append((m.start(), m.end()))
+    for pos, ln in L:
+        if ln.startswith("-}"): st.mask.append((pos, pos + 2))
     for m in re.finditer(r"\{([12]):([^{}]*)\}", t): st.regions.append((m.start(2), m.end(2), "institution"))
-    fields = [(m.start(), m.end(), m.group(1)) for m in re.finditer(r"(?m)^:(\d{2}[A-Z]?):", t)]
     for k, (a, b, tag) in enumerate(fields):
         st.mask.append((a, b)); end = fields[k + 1][0] if k + 1 < len(fields) else len(t)
-        num = tag[:2]
+        num = tag[:2]; seg = t[b:end]
         if num in ("50", "59"): st.regions.append((b, end, "party"))
         elif num in ("51", "52", "53", "54", "55", "56", "57"): st.regions.append((b, end, "institution"))
         elif num == "86":
-            for sm in re.finditer(r"\?\d{2}", t[b:end]): st.mask.append((b + sm.start(), b + sm.end()))
-            for sm in re.finditer(r"/(ORDP|BENM)/", t[b:end]): st.mask.append((b + sm.start(), b + sm.end()))
-            for sm in re.finditer(r"\?(3[0-4])([^?\n]*)", t[b:end]):
+            for sm in re.finditer(r"\?[0-9]{2}", seg): st.mask.append((b + sm.start(), b + sm.end()))
+            for sm in re.finditer(r"/(ORDP|BENM)/", seg): st.mask.append((b + sm.start(), b + sm.end()))
+            for sm in re.finditer(r"\?(3[0-4])([^?\n]*)", seg):
                 st.regions.append((b + sm.start(2), b + sm.end(2), "institution" if sm.group(1) == "30" else "party"))
-            for sm in re.finditer(r"/(ORDP|BENM)/([^/\n]*)", t[b:end]): st.regions.append((b + sm.start(2), b + sm.end(2), "party"))
+            for sm in re.finditer(r"/(ORDP|BENM)/([^/\n]*)", seg): st.regions.append((b + sm.start(2), b + sm.end(2), "party"))
 
 # ---------------------------------------------------------------- FIX
+_FIX_TAG = re.compile(r"([0-9]{1,5})=")
 def scan_fix(t, st):
     i = t.find("8=FIX")
     if i < 0: return
     st.fmt.append("fix")
     flds = []; n = len(t); j = i
     while j < n:
-        m = re.compile(r"(\d{1,5})=").match(t, j)
+        m = _FIX_TAG.match(t, j)
         if not m: j += 1; continue
         k = m.end()
         while k < n and t[k] not in "\x01|\n" and not t.startswith("^A", k): k += 1
@@ -282,14 +306,14 @@ def scan_fix(t, st):
 
 # ---------------------------------------------------------------- EDIFACT
 def scan_edifact(t, st):
-    s = t.lstrip()
+    s = t.lstrip(WS)
     if not (s.startswith("UNA") or s.startswith("UNB+") or s.startswith("UNH+")): return
     st.fmt.append("edifact")
     n = len(t); i = t.find(s[:3]); seg_s = i
     while seg_s < n:
         j = seg_s
         while j < n and t[j] != "'": j += 2 if t[j] == "?" else 1
-        while seg_s < j and t[seg_s] in "\r\n ": seg_s += 1
+        while seg_s < j and t[seg_s] in WS: seg_s += 1
         tag = t[seg_s:seg_s + 3]
         if re.fullmatch(r"[A-Z]{3}", tag or ""):
             st.mask.append((seg_s, seg_s + 3))
@@ -312,22 +336,25 @@ def scan_edifact(t, st):
 # ---------------------------------------------------------------- NACHA (positional) and W-2 / 1099 (labels)
 def scan_nacha(t, st):
     lines = t.split("\n")
-    if not lines or not lines[0].startswith("101") or sum(1 for l in lines if l[:1] in "15678 9") < len(lines) - 1: return
+    # NACHA is ASCII by specification; positional columns are only meaningful (and identical in JS) on ASCII text
+    if not t.isascii() or not lines or not lines[0].startswith("101") or sum(1 for l in lines if l[:1] in "15678 9") < len(lines) - 1: return
     st.fmt.append("nacha"); pos = 0
+    def reg(a, b, r):
+        if b > a: st.regions.append((a, b, r))
     for l in lines:
         rt = l[:1]
-        if rt in ("1", "5"): st.regions.append((pos, pos + len(l), "institution"))
+        if rt in ("1", "5"): reg(pos, pos + len(l), "institution")
         elif rt == "6":
-            st.regions.append((pos + 3, pos + min(len(l), 12), "institution"))
-            st.regions.append((pos + 12, pos + min(len(l), 29), "party"))
-            st.regions.append((pos + 39, pos + min(len(l), 76), "party"))
+            reg(pos + 3, pos + min(len(l), 12), "institution")
+            reg(pos + 12, pos + min(len(l), 29), "party")
+            reg(pos + 39, pos + min(len(l), 76), "party")
         pos += len(l) + 1
 
-_LABEL = re.compile(r"\b(employer|payer|employee|recipient)(?:'s|’s)?\b", re.I)
+_LABEL = re.compile(r"\b(employer|payer|employee|recipient)(?:'s|’s)?\b", re.I | re.ASCII)
 def scan_tax_form(t, st):
-    head = t[:200]
-    if not re.search(r"(?i)(\bform\s+1099\b|\b1099-[A-Z]{2,4}\b|\bW-?2\b)", head): return
-    st.fmt.append("taxform"); marks = [(m.start(), "institution" if m.group(1).lower() in ("employer", "payer") else "party") for m in _LABEL.finditer(t)]
+    head = t.encode("utf-16-le", "surrogatepass")[:400].decode("utf-16-le", "ignore")   # first 200 UTF-16 units, as in JS
+    if not re.search(r"(\bform[ \t]+1099\b|\b1099-[A-Z]{2,4}\b|\bW-?2\b)", head, re.I | re.ASCII): return
+    st.fmt.append("taxform"); marks = [(m.start(), "institution" if _lower(m.group(1)) in ("employer", "payer") else "party") for m in _LABEL.finditer(t)]
     for k, (a, role) in enumerate(marks):
         b = marks[k + 1][0] if k + 1 < len(marks) else len(t)
         st.regions.append((a, b, role))
@@ -355,3 +382,9 @@ def role_at(st: Structure, a: int, b: int) -> str:
     for s, e, r in st.regions:
         if s <= mid < e and (best is None or e - s < best[1] - best[0]): best = (s, e, r)
     return best[2] if best else "unknown"
+
+
+if __name__ == "__main__":
+    import sys
+    if "--export" in sys.argv:
+        with open(os.path.join(HERE, "structure_vocab.json"), "w") as f: json.dump(export_vocab(), f, indent=1); f.write("\n")

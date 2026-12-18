@@ -31,10 +31,15 @@ export interface Options {
   customTerms: string[];
   allowTerms: string[];
   excludeTypes: PiiType[];
+  /** recognise payment / data formats (XML, JSON, CSV, SWIFT, FIX, EDIFACT, NACHA, W-2/1099): field names are never redacted,
+   *  person-name findings in bank / agent slots become ORG (lib/structure.ts) */
+  structure: boolean;
+  /** "keep": leave names, addresses and identifiers in bank / agent slots visible. Default "redact". */
+  institutionIds: "redact" | "keep";
 }
 export const DEFAULT_OPTIONS: Options = {
   sensitivity: 0.35, thresholds: null, orgAllowlist: true, dropNonpersonalDates: true, keepLast4: false,
-  customTerms: [], allowTerms: [], excludeTypes: [],
+  customTerms: [], allowTerms: [], excludeTypes: [], structure: true, institutionIds: "redact",
 };
 
 export type WorkerRequest = { kind: "detect"; text: string; mode: DetectMode; sensitivity: number; domain?: Domain };

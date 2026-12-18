@@ -1,7 +1,8 @@
 """Span post-processing shared by the API and (as a line-for-line port) the browser: apps/web/lib/redact.ts.
 
     finalize(text, raw_spans, Options) -> list[Span]
-        trim -> thresholds -> merge (with provenance) -> precision filters -> propagate -> user terms -> keep-last-4
+        trim -> thresholds -> markup mask -> merge (with provenance) -> precision filters -> propagate -> markup mask
+        -> close leaks -> markup mask -> user terms -> institution slots -> keep-last-4
 
 Keep this file and redact.ts in step; tests/test_rule_parity.py runs both on the same inputs.
 Only ASCII character classes are used for boundary logic so Python and JavaScript agree.
@@ -11,6 +12,7 @@ import re
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field, asdict
 from . import lexicon as lex
+from . import structure as _structure
 
 @dataclass
 class Span:
@@ -34,6 +36,9 @@ class Options:
     custom_terms: list[str] = field(default_factory=list)   # always redact these strings
     allow_terms: list[str] = field(default_factory=list)    # never redact these strings
     exclude_types: list[str] = field(default_factory=list)  # e.g. ["ORG", "DATE"] for the "Share with LLM" preset
+    structure: bool = True           # recognise payment / data formats: field names are never redacted, person-name
+                                     # findings in bank / agent slots become ORG (redactd/structure.py)
+    institution_ids: str = "redact"  # "keep": leave names, addresses and identifiers in bank / agent slots visible
 
 def _is_letter(c: str) -> bool: return ("a" <= c <= "z") or ("A" <= c <= "Z")
 def _is_digit(c: str) -> bool: return "0" <= c <= "9"
@@ -168,6 +173,7 @@ def implausible(v: str, sp: Span) -> bool:
     durations, and capitalised labels tagged as secrets. Mirrored in redact.ts. (Model-only DEMOGRAPHIC findings are
     NOT shape-checked: the Standard model files health conditions and drugs under DEMOGRAPHIC too.)"""
     if sp.source == "rules" or "rules" in sp.sources: return False
+    if TRIM_WHY in sp.why: return False    # a value cut off a field name ("?32JOHN DOE" -> "JOHN DOE") is not a label
     v = v.strip(WS)
     if sp.type == "DATE": return _DATE_CUE_RX.search(v) is None or _DURATION_RX.fullmatch(v) is not None
     if sp.type == "SECRET": return _LABEL_RX.fullmatch(v) is not None   # "CVV", "SWIFT BIC", "D"
@@ -364,6 +370,57 @@ def outside_placeholders(text: str, spans: list[Span]) -> list[Span]:
         out.append(sp)
     return out
 
+# ---------------------------------------------------------------- structure: markup names and institution slots
+TRIM_WHY = "trimmed off a markup name"
+def _ruled(sp: Span) -> bool: return sp.source == "rules" or "rules" in sp.sources
+
+def apply_mask(text: str, spans: list[Span], mask: list[tuple[int, int]]) -> list[Span]:
+    """Drop model findings that lie wholly inside markup names; cut the masked characters off partial overlaps and keep
+    the value pieces. Rule-backed, manual and custom findings are never touched. Mirrored in redact.ts applyMask()."""
+    if not mask: return spans
+    starts = [a for a, _ in mask]; out = []
+    for sp in spans:
+        if _ruled(sp) or sp.source in ("manual", "custom"): out.append(sp); continue
+        i = max(0, bisect_right(starts, sp.start) - 1); pieces = []; cur = sp.start
+        while i < len(mask) and mask[i][0] < sp.end:
+            a, b = mask[i]
+            if b > cur:
+                if a > cur: pieces.append((cur, min(a, sp.end)))
+                cur = max(cur, b)
+            i += 1
+        if cur < sp.end: pieces.append((cur, sp.end))
+        if pieces == [(sp.start, sp.end)]: out.append(sp); continue
+        for a, b in pieces:
+            a, b = trim_bounds(text, a, b)
+            if b > a and _has_alnum(text[a:b]):
+                out.append(Span(a, b, sp.type, sp.source, sp.score, sp.label, sp.why + [TRIM_WHY], list(sp.sources)))
+    return out
+
+def _unruled_mask(mask, rule):
+    """Mask ranges that no rule finding overlaps (sorted sweep, O((m + r) log r))."""
+    rule = sorted(rule); starts = [a for a, _ in rule]; pmax = []; m = -1
+    for _, b in rule: m = max(m, b); pmax.append(m)
+    out = []
+    for a, b in mask:
+        i = bisect_left(starts, b) - 1             # last rule finding starting before this range ends
+        if i < 0 or pmax[i] <= a: out.append((a, b))
+    return out
+
+_INSTITUTION_KEEP_TYPES = frozenset({"NAME", "ORG", "ADDRESS", "FIN_ID", "GOV_ID"})
+def apply_roles(spans: list[Span], st, institution_ids: str) -> list[Span]:
+    """Findings wholly inside an institution slot: person-name findings become ORG; with institution_ids "keep", names,
+    addresses and identifiers there are left visible. Mirrored in redact.ts applyRoles()."""
+    if not st.regions: return spans
+    res = []
+    for sp in spans:
+        inst = (_structure.role_at(st, sp.start, sp.end) == "institution" and _structure.role_at(st, sp.start, sp.start + 1) == "institution"
+                and _structure.role_at(st, sp.end - 1, sp.end) == "institution")
+        if inst:
+            if institution_ids == "keep" and sp.type in _INSTITUTION_KEEP_TYPES: continue
+            if sp.type == "NAME": sp = Span(sp.start, sp.end, "ORG", sp.source, sp.score, sp.label, sp.why + ["institution slot"], list(sp.sources))
+        res.append(sp)
+    return res
+
 def finalize(text: str, raw: list[Span], o: Options | None = None) -> list[Span]:
     o = o or Options()
     allow = frozenset(norm_term(t) for t in o.allow_terms if norm_term(t))
@@ -373,11 +430,23 @@ def finalize(text: str, raw: list[Span], o: Options | None = None) -> list[Span]
         if e <= s or not above_threshold(sp, o): continue
         if sp.source not in ("manual", "custom"): s, e = snap_digits(text, s, e)
         kept.append(Span(s, e, sp.type, sp.source, sp.score, sp.label, list(sp.why), list(sp.sources)))
-    kept = drop_unsupported(outside_placeholders(text, kept), o)
+    # structure: field names of recognised formats are never redacted (a mask range a rule finding overlaps is dropped
+    # from the mask); the mask is applied again after propagation and leak closing so neither can write into a field name
+    st = _structure.analyse(text, "vocab", [(sp.start, sp.end) for sp in kept if _ruled(sp)]) if o.structure else None
+    mask = _unruled_mask(st.mask, [(sp.start, sp.end) for sp in kept if _ruled(sp)]) if st else []
+    kept = drop_unsupported(outside_placeholders(text, apply_mask(text, kept, mask)), o)
     merged = [sp for sp in merge_spans(text, kept) if passes_filters(text, sp, o, allow)]
-    out = [sp for sp in outside_placeholders(text, propagate_spans(text, merged)) if passes_filters(text, sp, o, allow)]
+    out = [sp for sp in outside_placeholders(text, apply_mask(text, propagate_spans(text, merged), mask)) if passes_filters(text, sp, o, allow)]
+    if mask: out = merge_spans(text, out)
     out = close_leaks(text, out, o, allow)
+    # the mask must not re-open a leak: a value still redacted anywhere is redacted at every occurrence, field names
+    # included ("merchant" flagged as a value also covers the "merchant" key)
+    if mask: out = close_leaks(text, apply_mask(text, out, mask), o, allow)
     out = apply_terms(text, out, o.custom_terms, o.allow_terms)
+    if st:
+        out = apply_roles(out, st, o.institution_ids)
+        # "keep" leaves institution slots visible only for values not redacted anywhere else (zero-leak invariant)
+        if o.institution_ids == "keep": out = close_leaks(text, out, o, allow)
     if o.keep_last4: out = keep_last4(text, out)
     res = []
     for sp in out:

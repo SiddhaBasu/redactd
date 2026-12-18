@@ -125,12 +125,14 @@ class DetectIn(BaseModel):
     custom_terms: list[str] = Field(default_factory=list, max_length=500)   # user content: never logged or stored
     allow_terms: list[str] = Field(default_factory=list, max_length=500)
     exclude_types: list[PiiTypeName] = Field(default_factory=list)
+    institution_ids: Literal["redact", "keep"] = "redact"   # "keep": names / identifiers in bank and agent slots of payment formats stay visible
     raw: bool = False   # return unmerged findings; the web app then runs the same post-processing locally, so presets,
                         # custom terms and the allow-list can change without sending the document again
 
     def options(self) -> Options:
         return Options(sensitivity=self.sensitivity, org_allowlist=self.org_allowlist, drop_nonpersonal_dates=self.drop_nonpersonal_dates,
-                       keep_last4=self.keep_last4, custom_terms=self.custom_terms, allow_terms=self.allow_terms, exclude_types=list(self.exclude_types))
+                       keep_last4=self.keep_last4, custom_terms=self.custom_terms, allow_terms=self.allow_terms, exclude_types=list(self.exclude_types),
+                       institution_ids=self.institution_ids)
 
 class RedactIn(DetectIn):
     style: Literal["placeholder", "label", "block"] = "placeholder"

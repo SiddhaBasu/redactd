@@ -1,4 +1,4 @@
-"""B13 guardrail fixtures for the H4 scanner (synthetic strings only). Run: python -m pytest -q research/h4/test_structure.py"""
+"""B13 guardrail fixtures for the H4 scanner (synthetic strings only). Run: python -m pytest -q research/h4/test_h4_structure.py"""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 import structure as S
@@ -78,3 +78,15 @@ def test_linear_time():
     for t in ("<" * 200_000, "<a " * 100_000, '{"' + "\\\"" * 100_000, "a,b,c\n" * 60_000, ":20:" * 100_000,
               "8=FIX" + "|1=" * 100_000, "UNA" + "?'" * 100_000, "<a>" * 50_000 + "</a>" * 50_000, "<a>" * 50_000 + "</b>" * 50_000, ("<a><b>" * 25_000) + "</a>" * 25_000):
         t0 = time.perf_counter(); S.analyse(t, "uses2"); assert time.perf_counter() - t0 < 5, t[:10]
+
+def test_vocab_export_not_stale():
+    import json, os
+    p = os.path.join(os.path.dirname(S.__file__), "structure_vocab.json")
+    assert json.load(open(p)) == S.export_vocab(), "structure_vocab.json is stale: run python research/h4/structure.py --export"
+
+def test_ts_parity_fixtures():
+    import shutil, subprocess, sys, os
+    if not shutil.which("node"): import pytest; pytest.skip("node not installed")
+    here = os.path.dirname(S.__file__)
+    r = subprocess.run([sys.executable, os.path.join(here, "parity_structure.py"), "--sets", "--fuzz", "500"], capture_output=True, text=True)
+    assert r.returncode == 0 and "PARITY PASS" in r.stdout, r.stdout[-400:]
