@@ -1,4 +1,4 @@
-"""B13 guardrail fixtures for the H4 scanner (synthetic strings only). Run: python -m pytest -q research/h4/test_structure.py"""
+"""B13 guardrail fixtures for the H4 scanner (synthetic strings only). Run: python -m pytest -q research/h4/test_h4_structure.py"""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 import structure as S
