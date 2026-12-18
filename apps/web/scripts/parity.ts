@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { detectRules } from "../lib/rules.ts";
 import { convertOffsets, finalize, render, leakCheck } from "../lib/redact.ts";
-import { analyse } from "../lib/structure.ts";
+import { analyse, fieldSpans } from "../lib/structure.ts";
 import type { Span } from "../lib/types.ts";
 
 const [inp, outp] = process.argv.slice(2);
@@ -20,7 +20,7 @@ const lines = readFileSync(inp, "utf8").split("\n").filter(Boolean).map((l) => {
   return JSON.stringify({
     id: d.id, rules: convertOffsets(d.text, rules, "codepoint").map(key), final: convertOffsets(d.text, fin, "codepoint").map(key),
     output: r.output, leaks: leakCheck(r.output, Object.values(r.vault)).length,
-    structure: [st.fmt, cp(st.mask), cp(st.regions as unknown as number[][])],
+    structure: [st.fmt, cp(st.mask), cp(st.regions as unknown as number[][]), cp(fieldSpans(d.text) as unknown as number[][])],
   });
 });
 writeFileSync(outp, lines.join("\n") + "\n");
