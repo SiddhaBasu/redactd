@@ -13,3 +13,5 @@
 | 2026-12-18 | H10 keep bar revised to indirect recall (critique: direct-recall ceiling is +0.13 pt) | CRITIQUE-H1-H6-H10.md |
 | 2026-12-18 | H1 gated on an FP label audit first: Gretel dev "false positives" may be unlabelled real PII; a verifier trained on them would learn to leak | CRITIQUE-H1-H6-H10.md |
 | 2026-12-18 | H6 calibrates on data nobody tuned on (dev_work / dev_finance_v2 or a fresh split), not on the old dev sets | CRITIQUE: bounds on tuned data are optimistic |
+| 2026-12-18 | H1 may proceed; scored primarily on the two Nemotron dev sets plus the synthetic dev sets; must carry a never-un-redact guard for the real-PII shapes the audit found | FP-AUDIT.md: ~86% of sampled FPs are true FPs pooled; Gretel real-PII share CI 4.1-12.7% |
+| 2026-12-18 | Duplicate document ids in eval_nemotron_fin (2) and dev_nemotron_fin_structured (1) to be fixed on dev sets; held-out sets checked by the data engineer | FP-AUDIT.md hygiene note |
