@@ -3,11 +3,11 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /srv
-# CPU-only torch first: the gliner package imports it (GLiNER itself runs on ONNX Runtime), so pip must not pull CUDA wheels
+# CPU-only torch first: the gliner package imports it (GLiNER itself runs on ONNX Runtime), so pip must not pull CUDA wheels (pinned: torch 2.16 removed torch.jit.script, which gliner calls)
 # The optional `ca_bundle` secret is only for builds behind a TLS-inspecting proxy (see docs/DEPLOY.md). It is
 # mounted for the pip steps and never stored in an image layer; normal builds (Fly, CI) simply don't pass it.
 RUN --mount=type=secret,id=ca_bundle,required=false \
-    sh -c '[ -f /run/secrets/ca_bundle ] && export PIP_CERT=/run/secrets/ca_bundle; pip install torch --index-url https://download.pytorch.org/whl/cpu'
+    sh -c '[ -f /run/secrets/ca_bundle ] && export PIP_CERT=/run/secrets/ca_bundle; pip install "torch==2.9.1" --index-url https://download.pytorch.org/whl/cpu'
 COPY apps/api/requirements.txt .
 RUN --mount=type=secret,id=ca_bundle,required=false \
     sh -c '[ -f /run/secrets/ca_bundle ] && export PIP_CERT=/run/secrets/ca_bundle; pip install -r requirements.txt'

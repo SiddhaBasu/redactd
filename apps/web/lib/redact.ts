@@ -139,6 +139,22 @@ const ORG_ALLOW = new Set<string>(LEX.org_allowlist), GENERIC = new Set<string>(
 export const isPublicBody = (v: string) => { const n = normTerm(v); return ORG_ALLOW.has(n) || PUBLIC_RX.test(n); };
 export const isNonpersonalDate = (v: string) => NONPERSONAL_DATE_RX.test(strip(v));
 
+const DEMO_CUE_RX = new RegExp(LEX.demographic_cue_pattern, "i");
+const DATE_CUE_RX = new RegExp(LEX.date_cue_pattern, "i");
+const DURATION_RX = new RegExp(`^(?:${LEX.duration_pattern})$`, "i");
+const LETTERS_RX = /^[A-Za-z]+(?: [A-Za-z]+)*$/, LOWER_WORD_RX = /^[a-z]+$/;
+const PARTY_ROLE_RX = /^[A-Z][a-z]+(?:or|er|ant|ent|ee)$/;   // "Distributor", "Complainant": a party's stand-in name
+/** Shape checks for findings that ONLY a model made (no rule agrees). Mirrors redactd/post.py implausible(). */
+export function implausible(v: string, sp: Span): boolean {
+  if (sp.source === "rules" || (sp.sources ?? []).includes("rules")) return false;
+  v = strip(v);
+  if (sp.type === "DEMOGRAPHIC") return !DEMO_CUE_RX.test(v) && !PARTY_ROLE_RX.test(v);
+  if (sp.type === "DATE") return !DATE_CUE_RX.test(v) || DURATION_RX.test(v);
+  if (sp.type === "SECRET") return LETTERS_RX.test(v) && (v.length < 2 || v !== v.toLowerCase());
+  if (sp.type === "ADDRESS" || sp.type === "ORG") return LOWER_WORD_RX.test(v);
+  return false;
+}
+
 function passesFilters(text: string, sp: Span, o: Options, allow: Set<string>): boolean {
   const v = text.slice(sp.start, sp.end);
   if (!hasAlnum(v)) return false;
@@ -148,6 +164,7 @@ function passesFilters(text: string, sp: Span, o: Options, allow: Set<string>): 
   if (GENERIC.has(normTerm(v)) && !(sp.type === "NAME" && v.length > 0 && isUpper(v[0]) && COMMON.has(normTerm(v)))) return false;   // "Banks" can be a surname
   if (o.orgAllowlist && sp.type === "ORG" && isPublicBody(v)) return false;
   if (o.dropNonpersonalDates && sp.type === "DATE" && isNonpersonalDate(v)) return false;
+  if (implausible(v, sp)) return false;
   return true;
 }
 function aboveThreshold(sp: Span, o: Options): boolean {

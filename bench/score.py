@@ -8,7 +8,7 @@ def score_doc(text, gold, preds):
     for s, e, *_ in preds: mask[max(0, s):min(len(text), e)] = True
     gmask = np.zeros(len(text) + 1, bool)
     for g in gold: gmask[g["start"]:g["end"]] = True
-    res = {"pred_chars": int(mask.sum()), "tp_chars": int((mask & gmask).sum())}
+    res = {"pred_chars": int(mask.sum()), "tp_chars": int((mask & gmask).sum()), "gold_chars": int(gmask.sum())}
     for g in gold:
         cov = mask[g["start"]:g["end"]].mean()
         k = g["tier"]
@@ -28,4 +28,7 @@ def aggregate(per_doc):
         out[f"{k}_recall90"] = round(tot.get(f"{k}_r90", 0) / n, 4) if n else None
         out[f"{k}_n"] = n
     out["char_precision"] = round(tot["tp_chars"] / tot["pred_chars"], 4) if tot.get("pred_chars") else None
+    out["char_recall"] = round(tot["tp_chars"] / tot["gold_chars"], 4) if tot.get("gold_chars") else None
+    p, r = out["char_precision"] or 0, out["char_recall"] or 0
+    out["char_f1"] = round(2 * p * r / (p + r), 4) if p + r else None
     return out

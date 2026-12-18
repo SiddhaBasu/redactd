@@ -159,6 +159,25 @@ def is_public_body(v: str) -> bool:
 def is_nonpersonal_date(v: str) -> bool:
     return _NONPERSONAL_DATE_RX.fullmatch(v.strip(WS)) is not None
 
+_DEMO_CUE_RX = re.compile(lex.DEMOGRAPHIC_CUE_PATTERN, re.ASCII | re.IGNORECASE)
+_DATE_CUE_RX = re.compile(lex.DATE_CUE_PATTERN, re.ASCII | re.IGNORECASE)
+_DURATION_RX = re.compile(lex.DURATION_PATTERN, re.ASCII | re.IGNORECASE)
+_LETTERS_RX = re.compile(r"[A-Za-z]+(?: [A-Za-z]+)*", re.ASCII)
+_LOWER_WORD_RX = re.compile(r"[a-z]+", re.ASCII)
+_PARTY_ROLE_RX = re.compile(r"[A-Z][a-z]+(?:or|er|ant|ent|ee)", re.ASCII)   # "Distributor", "Complainant": a party's stand-in name
+
+def implausible(v: str, sp: Span) -> bool:
+    """Shape checks for findings that ONLY a model made (no rule agrees): field names, topics and durations that
+    models tag as personal data. Mirrored in redact.ts."""
+    if sp.source == "rules" or "rules" in sp.sources: return False
+    v = v.strip(WS)
+    if sp.type == "DEMOGRAPHIC": return _DEMO_CUE_RX.search(v) is None and _PARTY_ROLE_RX.fullmatch(v) is None
+    if sp.type == "DATE": return _DATE_CUE_RX.search(v) is None or _DURATION_RX.fullmatch(v) is not None
+    if sp.type == "SECRET":      # "CVV", "SWIFT BIC", "D", "Card": letters only with a capital, or one letter
+        return _LETTERS_RX.fullmatch(v) is not None and (len(v) < 2 or v != v.lower())
+    if sp.type in ("ADDRESS", "ORG"): return _LOWER_WORD_RX.fullmatch(v) is not None   # "global", "jurisdiction"
+    return False
+
 def passes_filters(text: str, sp: Span, o: Options, allow: frozenset) -> bool:
     v = text[sp.start:sp.end]
     if not _has_alnum(v): return False
@@ -168,6 +187,7 @@ def passes_filters(text: str, sp: Span, o: Options, allow: frozenset) -> bool:
     if norm_term(v) in _GENERIC and not (sp.type == "NAME" and v[:1].isupper() and norm_term(v) in _COMMON): return False   # "Banks" can be a surname
     if o.org_allowlist and sp.type == "ORG" and is_public_body(v): return False
     if o.drop_nonpersonal_dates and sp.type == "DATE" and is_nonpersonal_date(v): return False
+    if implausible(v, sp): return False
     return True
 
 def above_threshold(sp: Span, o: Options) -> bool:
