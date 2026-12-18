@@ -1,0 +1,350 @@
+# Research-only generator for research/data/field_dictionary.json (B10). Not product code.
+# Usage: python3 research/data/build_field_dictionary.py research/data/field_dictionary.json
+import json, sys
+# F(tag, name, personal, type, tier, note)
+def F(tag, name, personal, typ=None, tier=None, note=""):
+    d = {"tag": tag, "name": name, "personal": personal, "redactd_type": typ, "tier": tier}
+    if note: d["note"] = note
+    return d
+Y, N, A = True, False, "ambiguous"
+FREE = "free text: route to the model, never whitelist"
+
+SIX_CT = "https://www.six-group.com/dam/download/banking-services/standardization/sps/ig-credit-transfer-sps-2026-en.pdf"
+SIX_CM = "https://www.six-group.com/dam/download/banking-services/standardization/sps/ig-cash-management-sps-2026-en.pdf"
+SIX_IB = "https://www.six-group.com/dam/download/banking-services/standardization/sic-eurosic/5-3/ig-base-document-ch-interbank-2026-en.pdf"
+SIX_XSD = "https://www.six-group.com/dam/download/banking-services/standardization/sic-eurosic/5-3/ig-xml-schemas-ch-interbank-2026-en.zip"
+
+iso = {
+ "id": "iso20022",
+ "messages": ["pain.001", "pacs.008", "camt.052", "camt.053", "camt.054"],
+ "sources": [
+   {"url": SIX_CT, "what": "pain.001 implementation guide (Swiss Payment Standards 2026)", "official": "national profile of ISO 20022 (SIX); element names identical to base ISO 20022"},
+   {"url": SIX_CM, "what": "camt.052/053/054 implementation guide (SPS 2026)", "official": "national profile (SIX)"},
+   {"url": SIX_IB, "what": "SIC/euroSIC interbank base document incl. pacs.008", "official": "national profile (SIX)"},
+   {"url": SIX_XSD, "what": "pacs.008.001.08 CH XSD; element list extracted from the schema", "official": "national profile (SIX)"}],
+ "context_rule": "Classify a leaf by its nearest party-role ancestor. Under a PARTY role, identity leaves are personal. Under an AGENT role, the same leaf names (Nm, PstlAdr/*, BICFI) belong to a bank and are not personal.",
+ "party_roles": ["Dbtr", "Cdtr", "UltmtDbtr", "UltmtCdtr", "InitgPty", "Ownr", "RltdPties/Dbtr", "RltdPties/Cdtr", "RltdPties/UltmtDbtr", "RltdPties/UltmtCdtr", "Invcr", "Invcee", "CdtrAcct", "DbtrAcct", "UltmtDbtrAcct", "UltmtCdtrAcct", "Acct (camt statement account)", "TaxRmt/Dbtr", "TaxRmt/Cdtr", "Grnshee", "GrnshmtAdmstr"],
+ "agent_roles": ["DbtrAgt", "CdtrAgt", "IntrmyAgt1", "IntrmyAgt2", "IntrmyAgt3", "PrvsInstgAgt1", "InstgAgt", "InstdAgt", "FwdgAgt", "Svcr", "RltdAgts/*", "Acct/Svcr"],
+ "fields": [
+   F("<party>/Nm", "party name", Y, "NAME", "direct", "may be an organisation; recall-first: treat as NAME unless an Id/OrgId with LEI/AnyBIC sibling marks it as an org"),
+   F("<party>/PstlAdr/StrtNm", "street name", Y, "ADDRESS", "direct"),
+   F("<party>/PstlAdr/BldgNb", "building number", Y, "ADDRESS", "direct"),
+   F("<party>/PstlAdr/BldgNm", "building name", Y, "ADDRESS", "direct"),
+   F("<party>/PstlAdr/Flr", "floor", Y, "ADDRESS", "direct"),
+   F("<party>/PstlAdr/PstBx", "PO box", Y, "ADDRESS", "direct"),
+   F("<party>/PstlAdr/Room", "room", Y, "ADDRESS", "direct"),
+   F("<party>/PstlAdr/AdrLine", "unstructured address line", Y, "ADDRESS", "direct", "may also hold a name or postcode+town"),
+   F("<party>/PstlAdr/PstCd", "postcode", Y, "ADDRESS", "indirect"),
+   F("<party>/PstlAdr/TwnNm", "town", Y, "ADDRESS", "indirect"),
+   F("<party>/PstlAdr/TwnLctnNm", "town location", Y, "ADDRESS", "indirect"),
+   F("<party>/PstlAdr/DstrctNm", "district", Y, "ADDRESS", "indirect"),
+   F("<party>/PstlAdr/CtrySubDvsn", "state/region", Y, "ADDRESS", "indirect"),
+   F("<party>/PstlAdr/Ctry", "country code (ISO 3166 alpha-2)", A, "ADDRESS", "indirect", "two-letter code; a country is indirect only; never in the direct@ metric"),
+   F("<party>/Id/PrvtId/DtAndPlcOfBirth/BirthDt", "date of birth", Y, "DATE", "direct", "taxonomy: date_of_birth is direct"),
+   F("<party>/Id/PrvtId/DtAndPlcOfBirth/CityOfBirth", "city of birth", Y, "ADDRESS", "indirect"),
+   F("<party>/Id/PrvtId/DtAndPlcOfBirth/PrvcOfBirth", "province of birth", Y, "ADDRESS", "indirect"),
+   F("<party>/Id/PrvtId/DtAndPlcOfBirth/CtryOfBirth", "country of birth", Y, "ADDRESS", "indirect"),
+   F("<party>/Id/PrvtId/Othr/Id", "private identifier (passport, national id, customer no.)", Y, "GOV_ID", "direct", "sibling SchmeNm/Cd says which (e.g. CUST customer no. -> FIN_ID, CCPT passport, NIDN national id, SOSE social security, TXID tax id, DRLC driving licence)"),
+   F("<party>/Id/PrvtId/Othr/SchmeNm/Cd", "id scheme code", N, None, None, "code list value (CUST, NIDN, CCPT...)"),
+   F("<party>/Id/PrvtId/Othr/Issr", "id issuer", A, None, None, "usually an authority name; not personal"),
+   F("<party>/Id/OrgId/AnyBIC", "organisation BIC", N, None, None, "org identifier"),
+   F("<party>/Id/OrgId/LEI", "LEI", N, None, None, "org identifier (20 chars, ISO 17442)"),
+   F("<party>/Id/OrgId/Othr/Id", "organisation identifier", A, "FIN_ID", "direct", "company registration or customer no.; recall-first keep redacting"),
+   F("<party>/CtryOfRes", "country of residence", Y, "ADDRESS", "indirect"),
+   F("<party>/CtctDtls/NmPrfx", "name prefix (DOCT/MADM/MISS/MIST/MIKS)", N, None, None, "code; but it reveals gender -> DEMOGRAPHIC if policy wants"),
+   F("<party>/CtctDtls/Nm", "contact name", Y, "NAME", "direct"),
+   F("<party>/CtctDtls/PhneNb", "phone", Y, "CONTACT", "direct"),
+   F("<party>/CtctDtls/MobNb", "mobile", Y, "CONTACT", "direct"),
+   F("<party>/CtctDtls/FaxNb", "fax", Y, "CONTACT", "direct"),
+   F("<party>/CtctDtls/EmailAdr", "email", Y, "CONTACT", "direct"),
+   F("<party>/CtctDtls/EmailPurp", "email purpose", N, None, None),
+   F("<party>/CtctDtls/JobTitl", "job title", Y, "DEMOGRAPHIC", "indirect"),
+   F("<party>/CtctDtls/Rspnsblty", "responsibility", Y, "DEMOGRAPHIC", "indirect"),
+   F("<party>/CtctDtls/Dept", "department", A, "DEMOGRAPHIC", "indirect"),
+   F("<party>/CtctDtls/Othr/Id", "other contact channel id", Y, "CONTACT", "direct"),
+   F("<party>/CtctDtls/PrefrdMtd", "preferred contact method code", N, None, None),
+   F("<acct>/Id/IBAN", "IBAN", Y, "FIN_ID", "direct", "mod-97 checksum"),
+   F("<acct>/Id/Othr/Id", "account number (non-IBAN)", Y, "FIN_ID", "direct"),
+   F("<acct>/Prxy/Id", "account proxy (email, phone, alias)", Y, "CONTACT", "direct", "proxy type code in Prxy/Tp; may be a phone or email"),
+   F("<acct>/Nm", "account name", Y, "NAME", "direct", "often holder's name"),
+   F("<acct>/Ccy", "account currency", N),
+   F("<acct>/Tp/Cd", "account type code", N),
+   F("TaxRmt/Dbtr/TaxId | Tax/Dbtr/TaxId | Cdtr/TaxId", "tax id", Y, "GOV_ID", "direct"),
+   F("TaxRmt/Dbtr/RegnId", "tax registration id", Y, "GOV_ID", "direct"),
+   F("TaxRmt/Dbtr/Authstn/Nm", "tax authorising person name", Y, "NAME", "direct"),
+   F("GrnshmtRmt/Grnshee", "garnishee (party)", Y, "NAME", "direct", "garnishment remittance; party element"),
+   F("GrnshmtRmt/MplyeeTermntnInd", "employee termination indicator", Y, "DEMOGRAPHIC", "indirect", "boolean but reveals employment status"),
+   F("GrnshmtRmt/FmlyMdclInsrncInd", "family medical insurance indicator", A, "HEALTH", "indirect", "boolean"),
+   F("RmtInf/Ustrd", "unstructured remittance information", A, None, None, FREE),
+   F("RmtInf/Strd/CdtrRefInf/Ref", "creditor reference (QR/ISO 11649 RF)", N, None, None, "structured reference with checksum; reference, not identity"),
+   F("RmtInf/Strd/RfrdDocInf/Nb", "referred document (invoice) number", N),
+   F("RmtInf/Strd/AddtlRmtInf", "additional remittance info", A, None, None, FREE),
+   F("NtryDtls/TxDtls/AddtlTxInf | Ntry/AddtlNtryInf", "additional entry/transaction info (camt)", A, None, None, FREE + "; banks often put counterparty name here"),
+   F("Purp/Prtry | InstrForCdtrAgt/InstrInf | InstrForDbtrAgt", "proprietary purpose / instructions to agent", A, None, None, FREE),
+   F("RgltryRptg/Dtls/Inf", "regulatory reporting info", A, None, None, FREE),
+   F("<agent>/FinInstnId/BICFI", "agent BIC", A, "FIN_ID", "direct", "TAXONOMY CONFLICT: spec = bank identifier (not personal), but bench/taxonomy.py maps swift_bic to FIN_ID direct, so gold may label it. Owner decision; until then keep redacting (recall-first)"),
+   F("<agent>/FinInstnId/ClrSysMmbId/MmbId", "clearing member id", N, None, None, "bank sort code / IID"),
+   F("<agent>/FinInstnId/LEI", "agent LEI", N),
+   F("<agent>/FinInstnId/Nm", "bank name", N, "ORG", "indirect", "a bank, not a person; gold may label it company (ORG, indirect). Must never be typed NAME (direct): the iso20022_name rule currently does that"),
+   F("<agent>/FinInstnId/PstlAdr/*", "bank address", N, None, None, "a bank branch address; the iso20022_address rule currently redacts it as ADDRESS (direct)"),
+   F("<agent>/BrnchId/Id", "branch id", N),
+   F("GrpHdr/MsgId", "message id", N, None, None, "reference"),
+   F("PmtInf/PmtInfId", "payment information id", N),
+   F("PmtId/InstrId", "instruction id", N),
+   F("PmtId/EndToEndId", "end-to-end id", A, None, None, "set by the debtor; occasionally a customer/invoice number; NOTPROVIDED common"),
+   F("PmtId/TxId", "transaction id", N),
+   F("PmtId/UETR", "UETR (UUIDv4)", N, None, None, "a UUID; not personal; must not be tagged as device id"),
+   F("PmtId/ClrSysRef", "clearing system reference", N),
+   F("Ntry/NtryRef | Ntry/AcctSvcrRef | Refs/AcctSvcrRef | Refs/MsgId", "statement entry refs (camt)", N),
+   F("Refs/MndtId", "mandate id", A, "FIN_ID", "direct", "SEPA direct debit mandate reference; ties to a person's mandate"),
+   F("CdtrSchmeId/Id/PrvtId/Othr/Id", "creditor scheme id (SEPA CI)", N, None, None, "creditor (merchant) identifier; element not in the opened SIX docs (pain.008 direct debit); UNVERIFIED here"),
+   F("Stmt/Id | Ntfctn/Id | Rpt/Id", "statement/report id", N),
+   F("Stmt/ElctrncSeqNb | LglSeqNb", "sequence number", N),
+   F("GrpHdr/CreDtTm | Stmt/CreDtTm", "creation timestamp", A, "DATE", "indirect", "message metadata; DATE is indirect; policy decision whether to keep"),
+   F("PmtInf/ReqdExctnDt/Dt | IntrBkSttlmDt | Ntry/BookgDt/Dt | Ntry/ValDt/Dt | FrDtTm | ToDtTm", "execution / settlement / booking / value dates", A, "DATE", "indirect", "transaction dates; indirect only"),
+ ],
+ "never_redact": [
+   "GrpHdr/NbOfTxs", "GrpHdr/CtrlSum", "PmtInf/NbOfTxs", "PmtInf/CtrlSum",
+   "Amt/InstdAmt (and @Ccy)", "IntrBkSttlmAmt (and @Ccy)", "EqvtAmt/Amt", "Amt (camt)", "Bal/Amt", "TxsSummry/*/Sum", "TxsSummry/*/NbOfNtries", "Ntry/Amt", "AmtDtls/*",
+   "@Ccy attribute, Ccy, CcyOfTrf, SrcCcy, TrgtCcy, UnitCcy", "XchgRate", "XchgRateInf/*",
+   "CdtDbtInd", "Bal/Tp/CdOrPrtry/Cd (OPBD, CLBD, ITBD...)", "Sts / RvslInd / BtchBookg", "PmtMtd (TRF, CHK, TRA)",
+   "PmtTpInf/SvcLvl/Cd (SEPA, NURG...)", "PmtTpInf/LclInstrm/Cd|Prtry", "PmtTpInf/CtgyPurp/Cd", "PmtTpInf/InstrPrty", "Purp/Cd",
+   "ChrgBr (DEBT, CRED, SHAR, SLEV)", "ChrgsInf/Amt", "BkTxCd/Domn/Cd|Fmly/Cd|SubFmlyCd", "BkTxCd/Prtry",
+   "SttlmInf/SttlmMtd (CLRG, INDA, INGA)", "SttlmInf/ClrSys/Cd", "RgltryRptg/Dtls/Cd", "RgltryRptg/Dtls/Amt", "CdtNoteAmt/DuePyblAmt/RmtdAmt/DscntApldAmt",
+   "Tp/CdOrPrtry/Cd (document type codes: CINV, CREN, SCOR)", "<party>/Id/PrvtId/Othr/SchmeNm/Cd", "Ctry when inside an <agent> address",
+   "@xmlns and xsi:schemaLocation URLs (urn:iso:std:iso:20022:tech:xsd:...)"]
+}
+
+mt103 = {
+ "id": "swift_mt103", "messages": ["MT103"],
+ "sources": [{"url": "https://www.paiementor.com/swift-mt103-format-specifications/", "what": "MT103 field table", "official": "NOT official: third-party summary stating it follows the SWIFT Category 1 Message Reference Guide. swift.com MyStandards blocked automated fetch (403)."}],
+ "fields": [
+   F(":50A:/:50F:/:50K: line 1 (/account)", "ordering customer account", Y, "FIN_ID", "direct", "after leading slash; IBAN or local account"),
+   F(":50F: 1/ 2/ 3/ name+address lines", "ordering customer name/address (numbered)", Y, "NAME|ADDRESS", "direct", "50F line codes (1/ name, 2/ address, 3/ country+town, 4/ DOB, 5/ place of birth, 6/ customer id, 7/ national id, 8/ additional info) are from SWIFT usage knowledge: NOT on the page opened; UNVERIFIED"),
+   F(":50F: 4/", "ordering customer date of birth", Y, "DATE", "direct", "date_of_birth; 50F code 4 (UNVERIFIED, see above)"),
+   F(":50F: 6/ 7/", "customer identification / national identity number", Y, "GOV_ID", "direct"),
+   F(":50K: lines 2-5", "ordering customer name and address (free lines)", Y, "NAME|ADDRESS", "direct"),
+   F(":50A: BIC", "ordering customer identifier code (BIC of a corporate)", A, None, None, "BIC of the customer; org"),
+   F(":59:/:59A:/:59F: line 1 (/account)", "beneficiary account", Y, "FIN_ID", "direct"),
+   F(":59:/:59F: lines 2-5", "beneficiary name and address", Y, "NAME|ADDRESS", "direct"),
+   F(":70:", "remittance information", A, None, None, FREE + "; codes /INV/ /RFB/ /ROC/ prefix refs"),
+   F(":72:", "sender to receiver information", A, None, None, FREE + "; /ACC/ /INS/ /BNF/ codes; can name a person"),
+   F(":77B:", "regulatory reporting", A, None, None, FREE + "; /ORDERRES/ /BENEFRES/ + country"),
+   F(":77T:", "envelope contents (MT103 REMIT)", A, None, None, FREE),
+   F(":20:", "sender's reference", N, None, None, "reference"),
+   F(":13C:", "time indication", N),
+   F(":23B:", "bank operation code (CRED, SPAY...)", N),
+   F(":23E:", "instruction code (CHQB, PHOB, TELB...)", A, None, None, "code; PHOB/TELB may carry a phone number after the slash"),
+   F(":26T:", "transaction type code", N),
+   F(":32A:", "value date / currency / interbank settled amount", N, None, None, "YYMMDD+CCY+amount; the date is a transaction date, keep"),
+   F(":33B:", "currency / instructed amount", N),
+   F(":36:", "exchange rate", N),
+   F(":71A:", "details of charges (BEN/OUR/SHA)", N),
+   F(":71F:", "sender's charges", N),
+   F(":71G:", "receiver's charges", N),
+   F(":51A:", "sending institution", A, "FIN_ID", "direct", "bank BIC: see taxonomy_conflicts"),
+   F(":52A:/:52D:", "ordering institution", A, "FIN_ID", "direct", "bank BIC (taxonomy conflict); 52D name/address lines are a bank: not NAME"),
+   F(":53a: :54a: :55a: :56a: :57a:", "correspondent / intermediary / account-with institution", A, "FIN_ID", "direct", "bank BICs and bank nostro accounts (taxonomy conflict); D-option name/address lines are banks: not NAME/ADDRESS"),
+   F("{1:} {2:} {3:} headers incl. {121:} UETR", "block headers, LT address, UETR", N)],
+ "never_redact": [":20:", ":13C:", ":23B:", ":26T:", ":32A:", ":33B:", ":36:", ":71A:", ":71F:", ":71G:", "{1:}/{2:}/{3:} block structure, message type, UETR"]
+}
+
+mt940 = {
+ "id": "swift_mt940", "messages": ["MT940"],
+ "sources": [{"url": "https://www.paiementor.com/swift-mt940-format-specifications/", "what": "MT940 field table", "official": "NOT official: third-party summary (see MT103 note)."}],
+ "fields": [
+   F(":25:/:25P:", "account identification", Y, "FIN_ID", "direct", "25P adds the account owner's BIC"),
+   F(":86:", "information to account owner", A, None, None, FREE + "; per-line counterparty name/IBAN/purpose; bank-specific subfields (?20-?29 purpose, ?30 BLZ, ?31 account, ?32-?33 name in German DFU/GVC format, UNVERIFIED)"),
+   F(":86: ?31", "counterparty account (German GVC subfield)", Y, "FIN_ID", "direct", "bank-specific German DFU/GVC convention; UNVERIFIED (not on the page opened)"),
+   F(":86: ?32 ?33", "counterparty name (German GVC subfield)", Y, "NAME", "direct", "bank-specific"),
+   F(":61: subfield 7-8 (reference for account owner // account servicing institution's reference)", "statement line references", A, None, None, "reference; may hold a customer ref"),
+   F(":61: subfield 9", "supplementary details", A, None, None, FREE),
+   F(":20:", "transaction reference number", N),
+   F(":21:", "related reference", N),
+   F(":28C:", "statement / sequence number", N),
+   F(":60F:/:60M:", "opening balance (D/C, date, ccy, amount)", N),
+   F(":61: subfields 1-6", "value date, entry date, D/C mark, funds code, amount, transaction type id code (Nxxx/Fxxx/Sxxx)", N),
+   F(":62F:/:62M:", "closing balance", N),
+   F(":64:", "closing available balance", N),
+   F(":65:", "forward available balance", N)],
+ "never_redact": [":20:", ":21:", ":28C:", ":60F:", ":60M:", ":61: date/mark/amount/type code", ":62F:", ":62M:", ":64:", ":65:"]
+}
+
+FIXL = "https://fiximate.fixtrading.org/en/FIX.Latest/tag{}.html"
+fixtags = [
+ (1, "Account", Y, "FIN_ID", "direct", "account mnemonic; often a client account number"),
+ (79, "AllocAccount", Y, "FIN_ID", "direct"),
+ (448, "PartyID", A, "NAME|FIN_ID|GOV_ID", "direct", "type depends on PartyIDSource 447 and PartyRole 452: role 3 ClientID, 11 OrderOriginationTrader, 12 ExecutingTrader, 24 CustomerAccount, 36 EnteringTrader -> personal; roles 1 ExecutingFirm, 4 ClearingFirm, 13 OrderOriginationFirm, 17 ContraFirm -> firm (not personal). PartyIDSource 447: D proprietary, B BIC, N LEI, C generally accepted market participant id, J tax id (-> GOV_ID). Role and source codes verified on the FIX.Latest PartyRole / PartyIDSource code-set panes"),
+ (523, "PartySubID", A, "NAME|CONTACT|ADDRESS", "direct", "type from PartySubIDType 803 (verified on code-set pane): 2 Person -> NAME, 6 Postal address -> ADDRESS, 7 Phone, 8 Email -> CONTACT, 9 Contact name -> NAME, 10 Securities account number -> FIN_ID are personal; 3 System and 5 Full legal name of firm are not"),
+ (524, "NestedPartyID", A, "NAME|FIN_ID", "direct", "same role logic via NestedPartyRole 538"),
+ (1691, "PartyDetailID", A, "NAME|FIN_ID", "direct", "same role logic"),
+ (109, "ClientID", Y, "FIN_ID", "direct", "deprecated (replaced by Parties); no FIX.Latest page exists, so this row is NOT verified against a page"),
+ (50, "SenderSubID", A, "NAME", "direct", "per FIX.Latest tag 50 page: identifies the originator 'desk, trader, etc.'; a trader id is personal"),
+ (57, "TargetSubID", A, "NAME", "direct", "same"),
+ (116, "OnBehalfOfSubID", A, "NAME", "direct", "same"),
+ (129, "DeliverToSubID", A, "NAME", "direct", "same"),
+ (58, "Text", A, None, None, FREE),
+ (49, "SenderCompID", N, None, None, "firm id"), (56, "TargetCompID", N, None, None, "firm id"),
+ (115, "OnBehalfOfCompID", N, None, None, "firm id"), (128, "DeliverToCompID", N, None, None, "firm id"),
+ (6, "AvgPx", N), (11, "ClOrdID", N), (15, "Currency", N), (17, "ExecID", N), (22, "SecurityIDSource", N),
+ (31, "LastPx", N), (32, "LastQty", N), (37, "OrderID", N), (38, "OrderQty", N), (44, "Price", N),
+ (48, "SecurityID", N, None, None, "ISIN/CUSIP/SEDOL; instrument, not person"), (54, "Side", N), (55, "Symbol", N),
+ (60, "TransactTime", A, "DATE", "indirect", "transaction timestamp"), (64, "SettlDate", A, "DATE", "indirect"), (75, "TradeDate", A, "DATE", "indirect"),
+ (70, "AllocID", N), (80, "AllocQty", N), (207, "SecurityExchange", N), (354, "EncodedTextLen", N),
+ (447, "PartyIDSource", N, None, None, "code"), (452, "PartyRole", N, None, None, "code; decides whether 448 is personal"),
+ (467, "IndividualAllocID", N), (538, "NestedPartyRole", N), (581, "AccountType", N), (660, "AcctIDSource", N), (661, "AllocAcctIDSource", N),
+ (802, "NoPartySubIDs", N), (803, "PartySubIDType", N, None, None, "code; decides type of 523")]
+fix = {"id": "fix", "messages": ["NewOrderSingle(D)", "ExecutionReport(8)", "AllocationInstruction(J)", "TradeCaptureReport(AE)", "Confirmation(AK)"],
+ "sources": [{"url": "https://fiximate.fixtrading.org/en/FIX.Latest/", "what": "FIX Trading Community Orchimate, FIX.Latest field pages; one page opened per tag listed (url pattern in field 'url')", "official": "official FIX Trading Community repository browser"}],
+ "fields": [dict(F(f"{t[0]}=", t[1], *t[2:]), url=FIXL.format(t[0]) if t[0] != 109 else None) for t in fixtags],
+ "never_redact": ["6", "11", "14", "15", "17", "22", "31", "32", "35", "37", "38", "39", "40", "44", "48", "54", "55", "59", "150", "151", "207", "447", "452", "803", "8=BeginString", "9=BodyLength", "10=CheckSum", "34=MsgSeqNum", "52=SendingTime (session metadata)"]}
+# note: tags 14,35,39,40,59,150,151 and session tags 8/9/10/34/52 were not opened individually; listed from the standard header/order model
+fix["never_redact_note"] = "Tags 8, 9, 10, 14, 34, 35, 39, 40, 52, 59, 150, 151 were not opened individually in this pass (standard header/order-status tags); the rest have an opened page."
+
+ACH = "https://moov-io.github.io/ach/file-structure/"
+nacha = {"id": "nacha_ach", "messages": ["File Header (1)", "Batch Header (5)", "Entry Detail (6)", "Addenda (7)", "Batch Control (8)", "File Control (9)"],
+ "sources": [{"url": ACH, "what": "NACHA record layouts with positions (moov-io ACH docs)", "official": "NOT official: Apache-2.0 open-source library docs reproducing the NACHA layout; nacha.org dev guide refused automated fetch"}],
+ "fields": [
+   F("6: Receiving DFI Identification (pos 4-11) + Check Digit (12)", "RDFI routing number", A, "FIN_ID", "direct", "taxonomy puts routing under FIN_ID (direct); it identifies a bank, not a person. Recall-first keep; candidate for owner decision"),
+   F("6: DFI Account Number (13-29)", "receiver account number", Y, "FIN_ID", "direct"),
+   F("6: Amount (30-39)", "amount in cents", N),
+   F("6: Individual Identification Number (40-54)", "receiver's id at the originator", Y, "FIN_ID", "direct", "customer/employee number; for PPD payroll often employee id; may hold SSN in poor practice -> GOV_ID"),
+   F("6: Individual Name (55-76)", "receiver name", Y, "NAME", "direct", "for CCD/CTX the receiving company name (ORG)"),
+   F("6: Discretionary Data (77-78)", "ODFI-defined", N),
+   F("6: Transaction Code (2-3)", "transaction code (22, 27, 32, 37...)", N),
+   F("6: Addenda Record Indicator (79)", "addenda indicator", N),
+   F("6: Trace Number (80-94)", "trace number", N, None, None, "ODFI routing prefix + sequence"),
+   F("7: Payment Related Information (4-83)", "addenda free text / X12 segments", A, None, None, FREE),
+   F("5: Company Name (5-20)", "originator company name", N, None, None, "ORG (employer/biller); not personal unless sole proprietor"),
+   F("5: Company Discretionary Data (21-40)", "company discretionary data", A, None, None, "free"),
+   F("5: Company Identification (41-50)", "originator id (usually 1+EIN)", A, "GOV_ID", "direct", "company EIN; same taxonomy conflict as W-2 box b"),
+   F("5: Standard Entry Class Code (51-53)", "SEC code (PPD, CCD, WEB...)", N),
+   F("5: Company Entry Description (54-63)", "entry description (PAYROLL...)", N),
+   F("5: Company Descriptive Date / Effective Entry Date", "batch dates", A, "DATE", "indirect"),
+   F("1: Immediate Destination / Origin (routing) and Names", "file header bank routing and names", A, "FIN_ID", "direct", "banks / ACH operator; routing = taxonomy conflict; names are banks (ORG), never NAME"),
+   F("1: File Creation Date/Time, File ID Modifier, Reference Code", "file metadata", N),
+   F("8/9: control totals, entry hash, counts", "control records", N)],
+ "never_redact": ["Record Type Code", "Transaction Code", "Amount", "Trace Number", "SEC code", "Company Entry Description", "Service Class Code", "Entry/Addenda Count", "Entry Hash", "Total Debit/Credit Entry Dollar Amount", "Batch Number", "Block Count", "Blocking Factor", "Format Code", "Record Size"]}
+
+W2 = "https://www.irs.gov/instructions/iw2w3"
+w2 = {"id": "irs_w2", "messages": ["Form W-2"],
+ "sources": [{"url": W2, "what": "General Instructions for Forms W-2 and W-3 (box-by-box section)", "official": "official (IRS)"},
+             {"url": "https://www.irs.gov/pub/irs-pdf/fw2.pdf", "what": "Form W-2 PDF (box labels)", "official": "official (IRS)"}],
+ "fields": [
+   F("a", "Employee's social security number (or ITIN)", Y, "GOV_ID", "direct"),
+   F("b", "Employer identification number (EIN)", A, "GOV_ID", "direct", "TAXONOMY CONFLICT: an employer tax id (not personal), but taxonomy tax_id -> GOV_ID direct and the gov_keyword rule matches 'ein'. Owner decision; keep redacting until decided"),
+   F("c", "Employer's name, address and ZIP code", N, None, None, "ORG; sole-proprietor/household employer name is a person -> ambiguous in household W-2s"),
+   F("d", "Control number", N, None, None, "employer internal reference"),
+   F("e", "Employee's first name, initial, last name, suffix", Y, "NAME", "direct"),
+   F("f", "Employee's address and ZIP code", Y, "ADDRESS", "direct"),
+   F("1", "Wages, tips, other compensation", N, None, None, "amount. Salary is not in the coarse taxonomy; keep"),
+   F("2", "Federal income tax withheld", N), F("3", "Social security wages", N), F("4", "Social security tax withheld", N),
+   F("5", "Medicare wages and tips", N), F("6", "Medicare tax withheld", N), F("7", "Social security tips", N), F("8", "Allocated tips", N),
+   F("10", "Dependent care benefits", N), F("11", "Nonqualified plans", N),
+   F("12a-d", "Codes (A-HH) and amounts", N, None, None, "code letters + amounts; code W (HSA) / DD (health coverage cost) are amounts, not HEALTH"),
+   F("13", "Statutory employee / Retirement plan / Third-party sick pay checkboxes", A, "DEMOGRAPHIC", "indirect", "checkbox; third-party sick pay reveals sickness only weakly"),
+   F("14", "Other (employer free entry, e.g. union dues, state disability)", A, None, None, FREE),
+   F("15", "State / Employer's state ID number", N, None, None, "2-letter state + employer's state id (org)"),
+   F("16", "State wages, tips, etc.", N), F("17", "State income tax", N), F("18", "Local wages, tips, etc.", N), F("19", "Local income tax", N),
+   F("20", "Locality name", A, "ADDRESS", "indirect", "city/school district; locates the employee's work/residence")],
+ "never_redact": ["boxes 1-12 amounts and 12 code letters", "16-19 amounts", "15 state code", "box labels and form legends", "OMB No. 1545-0029", "tax year"]}
+
+I99 = [("https://www.irs.gov/instructions/i1099mec", "Instructions for Forms 1099-MISC and 1099-NEC"), ("https://www.irs.gov/instructions/i1099int", "Instructions for Forms 1099-INT and 1099-OID")]
+f1099 = {"id": "irs_1099", "messages": ["1099-NEC", "1099-MISC", "1099-INT"],
+ "sources": [{"url": u, "what": w, "official": "official (IRS)"} for u, w in I99],
+ "fields": [
+   F("PAYER'S name, street address, city, state, ZIP, phone", "payer block", A, "ORG|ADDRESS|CONTACT", None, "usually a business (not personal); an individual payer is possible"),
+   F("PAYER'S TIN", "payer TIN", A, "GOV_ID", "direct", "EIN for businesses (not personal); SSN when payer is an individual"),
+   F("RECIPIENT'S TIN", "recipient TIN (SSN/ITIN/EIN; may be truncated ***-**-1234)", Y, "GOV_ID", "direct", "truncated form still a GOV_ID span (recall-first)"),
+   F("RECIPIENT'S name", "recipient name", Y, "NAME", "direct"),
+   F("Street address (including apt. no.)", "recipient street", Y, "ADDRESS", "direct"),
+   F("City or town, state or province, country, and ZIP", "recipient city/state/ZIP", Y, "ADDRESS", "indirect"),
+   F("Account number (see instructions)", "account number", Y, "FIN_ID", "direct"),
+   F("2nd TIN not.", "checkbox", N), F("FATCA filing requirement", "checkbox", N),
+   F("1099-NEC 1a / 1099-MISC 1-15 / 1099-INT 1-13", "amount boxes", N, None, None, "amounts; MISC box 13b/1099-NEC 1c TTOC code reveals tipped occupation -> DEMOGRAPHIC (indirect)"),
+   F("1099-INT 1 Payer's RTN", "payer routing number (optional)", N, None, None, "bank routing of payer"),
+   F("1099-INT 14", "tax-exempt and tax credit bond CUSIP no.", N, None, None, "instrument id"),
+   F("State tax withheld / State/Payer's state no. / State income", "state boxes", N, None, None, "state code + payer's state id (org) + amounts")],
+ "never_redact": ["all numbered amount boxes", "CUSIP numbers", "state codes", "OMB No. 1545-0116 / 1545-0112", "form legends", "tax year"]}
+
+EDI = "https://www.edifactory.de/edifact/directory/D16B/segment/{}"
+edifact = {"id": "un_edifact", "messages": ["ORDERS", "INVOIC", "DESADV", "PAYMUL", "BANSTA"],
+ "sources": [{"url": EDI.format(s), "what": f"D16B segment {s}", "official": "NOT official: B2B Integration GmbH directory mirror; unece.org refused automated fetch (403); truugo.com behind CAPTCHA"} for s in ["NAD", "UNB", "COM", "CTA", "FII"]],
+ "dev_data_note": "Only 2 docs in eval_gretel_fin contain EDIFACT (counted segment tags only): UNB, UNH, BGM, DTM+137, NAD+SU/BY/SH, LIN, RFF+ON/DT, UNS, UNT, UNZ. No EDIFACT in eval_nemotron_fin or dev_nemotron_fin_structured.",
+ "fields": [
+   F("NAD C082/3039", "party identifier (GLN, buyer/supplier no.)", A, "FIN_ID", "direct", "GLN of a company (not personal) or customer number of a person; depends on 3035 qualifier"),
+   F("NAD C058/3124", "name and address lines (unstructured)", Y, "NAME|ADDRESS", "direct", "for NAD+BY/SU/SH/DP/IV this is usually a company (ORG); personal when consignee is a consumer"),
+   F("NAD C080/3036", "party name", Y, "NAME", "direct", "same org-vs-person caveat"),
+   F("NAD C059/3042", "street and number / PO box", Y, "ADDRESS", "direct"),
+   F("NAD 3164", "city name", Y, "ADDRESS", "indirect"),
+   F("NAD C819/3229|3228", "country subdivision", Y, "ADDRESS", "indirect"),
+   F("NAD 3251", "postal identification code", Y, "ADDRESS", "indirect"),
+   F("NAD 3207", "country identifier", A, "ADDRESS", "indirect", "ISO 3166 code"),
+   F("NAD 3035", "party function code qualifier (BY, SU, SH, DP, IV...)", N),
+   F("CTA C056/3412", "contact name", Y, "NAME", "direct"),
+   F("CTA C056/3413", "contact identifier", A, "FIN_ID", "direct"),
+   F("COM C076/3148", "communication address (phone/email/fax)", Y, "CONTACT", "direct", "3155 code TE/EM/FX says which"),
+   F("FII C078/3194", "account holder identifier (account number)", Y, "FIN_ID", "direct"),
+   F("FII C078/3192", "account holder name", Y, "NAME", "direct"),
+   F("FII C088/3433|3434|3432|3436", "institution code/branch/name/location", N, None, None, "bank"),
+   F("UNB S002/0004, S003/0010", "interchange sender / recipient id", N, None, None, "GLN/DUNS of trading partners; org"),
+   F("UNB S004", "date/time of preparation", N),
+   F("UNB 0020, UNH 0062, UNT, UNZ", "control references and counts", N),
+   F("UNB S005/0022", "recipient reference/password", A, "SECRET", "direct", "interchange password field; rarely used"),
+   F("FTX C108/4440", "free text", A, None, None, FREE)],
+ "never_redact": ["UNA", "UNB syntax id / control ref", "UNH message type (ORDERS:D:96A:UN)", "BGM document code", "DTM qualifier and value (document dates)", "LIN item no. / EAN", "QTY", "PRI", "MOA (monetary amount)", "CUX (currency)", "TAX rate", "RFF qualifier (ON, DQ, IV) and order/invoice numbers", "UNS", "CNT", "UNT", "UNZ", "NAD 3035 qualifiers"]}
+
+STR = "https://docs.stripe.com/api/customers/object"
+PLD = "https://plaid.com/docs/api/products/transactions/"
+cols = {"id": "tabular_columns", "messages": ["CSV/XLSX headers", "JSON keys"],
+ "sources": [{"url": STR, "what": "Stripe Customer object attributes", "official": "official vendor API reference"},
+             {"url": PLD, "what": "Plaid Transactions object fields", "official": "official vendor API reference"},
+             {"url": "(none)", "what": "HR / payroll lexicon below is compiled from common practice, not from one published spec; treat as heuristics", "official": "UNVERIFIED lexicon"}],
+ "match": "case-insensitive; normalise separators (space, -, _, camelCase -> snake_case); exact or suffix match on the normalised header",
+ "fields": [
+   F("name | full_name | customer_name | employee_name | account_holder | account_owner (Plaid) | payee | payer | by_order_of (Plaid payment_meta)", "person name", Y, "NAME", "direct", "Plaid payment_meta payee/payer/by_order_of are documented as not currently populated"),
+   F("first_name | given_name | last_name | surname | family_name | middle_name | maiden_name", "name parts", Y, "NAME", "direct"),
+   F("username | user_name | login | handle", "user name", Y, "NAME", "direct"),
+   F("email | email_address | e_mail | work_email | personal_email", "email", Y, "CONTACT", "direct", "Stripe customer.email"),
+   F("phone | phone_number | mobile | cell | telephone | fax", "phone", Y, "CONTACT", "direct", "Stripe customer.phone"),
+   F("address | address_line1 | line1 | line2 | street | street_address | shipping.address", "street", Y, "ADDRESS", "direct", "Stripe customer.address{line1,line2,city,state,postal_code,country}, customer.shipping"),
+   F("city | town | state | province | region | county | postal_code | postcode | zip | zip_code | country", "locality", Y, "ADDRESS", "indirect", "Plaid location.{city,region,postal_code,country} describe the MERCHANT location -> not personal in that context"),
+   F("lat | lon | latitude | longitude", "coordinates", A, "ADDRESS", "direct", "taxonomy: coordinate is direct. Plaid location.lat/lon = merchant location (not personal)"),
+   F("dob | date_of_birth | birth_date | birthdate", "date of birth", Y, "DATE", "direct"),
+   F("ssn | social_security_number | sin | nino | national_insurance | national_id | tax_id | tin | itin | passport | passport_number | driver_license | dl_number", "government id", Y, "GOV_ID", "direct", "Stripe customer.tax_ids holds tax ids of the customer"),
+   F("account_number | acct_no | iban | bank_account | routing_number | aba | sort_code | bic | swift | card_number | pan | cvv | cvc | expiry | pin", "financial id", Y, "FIN_ID", "direct", "bic/swift/routing identify a bank; taxonomy keeps them FIN_ID"),
+   F("customer_id | client_id | employee_id | emp_id | staff_id | member_id | payroll_id | badge_id", "internal person id", Y, "FIN_ID", "direct", "Stripe customer.id (cus_...) is a platform id of a person; treat as FIN_ID (customer_id)"),
+   F("account_id | transaction_id | pending_transaction_id (Plaid)", "platform record ids", A, "FIN_ID", "direct", "opaque random ids; account_id is the user's linked account -> keep redacting; transaction_id not personal"),
+   F("ip | ip_address | mac | device_id | user_agent | cookie | session_id", "network/device", Y, "NETWORK", "direct"),
+   F("password | passwd | api_key | secret | token | access_token", "secret", Y, "SECRET", "direct"),
+   F("gender | sex | race | ethnicity | religion | marital_status | nationality | language | preferred_locales (Stripe)", "demographic", Y, "DEMOGRAPHIC", "indirect", "Stripe preferred_locales = language"),
+   F("age", "age", Y, "DEMOGRAPHIC", "indirect"),
+   F("job_title | title | position | occupation | department | grade | employment_status | employment_type | hire_date | termination_date", "employment", Y, "DEMOGRAPHIC", "indirect", "hire/termination dates are DATE indirect"),
+   F("diagnosis | condition | medication | disability | sick_leave_reason | blood_type", "health", Y, "HEALTH", "indirect"),
+   F("employer | company | company_name | merchant_name | merchant (Plaid) | counterparties[].name (Plaid)", "organisation", A, "ORG", "indirect", "Plaid merchant_name/counterparties are merchants, not the user"),
+   F("description | memo | notes | comment | original_description (Plaid) | narrative | reference_text | metadata (Stripe)", "free text", A, None, None, FREE),
+   F("date | transaction_date | posted_date | authorized_date (Plaid) | created (Stripe) | value_date | booking_date", "transaction dates", A, "DATE", "indirect"),
+   F("amount | balance | salary | base_salary | bonus | gross_pay | net_pay | tax | withholding | fee | price | quantity | rate | exchange_rate", "amounts", N, None, None, "salary is sensitive but not a redactd type; keep unless policy changes"),
+   F("currency | iso_currency_code | unofficial_currency_code (Plaid) | ccy", "currency", N),
+   F("category | personal_finance_category | payment_channel | transaction_type | status | type | code | mcc | sec_code | livemode | delinquent | tax_exempt (Stripe)", "codes/flags", N),
+   F("check_number | reference_number (Plaid payment_meta) | invoice_number | invoice_prefix (Stripe) | order_id | trace_number", "references", N, None, None, "references; not personal"),
+   F("website | logo_url (Plaid)", "merchant url", N, None, None, "merchant website; a URL is CONTACT only when it is a person's"),
+   F("store_number (Plaid)", "merchant store number", N)],
+ "never_redact": ["amount", "balance", "currency", "iso_currency_code", "category", "personal_finance_category", "payment_channel", "status", "type", "mcc", "quantity", "price", "rate", "fee", "check_number", "invoice_number", "order_id", "livemode"]}
+
+out = {
+ "version": 1,
+ "generated": "2026-12-18",
+ "status": "research-only; NOT wired into product code. Built from public specifications; no dev or held-out document text was used beyond counting EDIFACT segment tags in eval_gretel_fin (dev).",
+ "schema": {"tag": "field/tag/path as written in the format", "personal": "true | false | 'ambiguous' (needs context: role code, qualifier, or free text)", "redactd_type": "coarse type from redactd/coarse.py; '|' joins alternatives decided by context; null when not personal", "tier": "direct | indirect per bench/taxonomy.py; null when not personal", "never_redact": "fields whose values are amounts, currencies, codes, counts or protocol references; a candidate whitelist for H4"},
+ "taxonomy_conflicts": [
+  {"what": "BIC of a bank (ISO 20022 agent BICFI, MT103 52a-57a, MT header BICs)", "spec": "institution identifier, not personal", "taxonomy": "swift_bic -> FIN_ID direct", "rule": "bic"},
+  {"what": "US routing / ABA number (NACHA RDFI id, MT/ISO clearing ids)", "spec": "identifies a bank", "taxonomy": "routing -> FIN_ID direct", "rule": "aba"},
+  {"what": "employer / company tax id (W-2 box b EIN, NACHA Company Identification, 1099 payer TIN of a business)", "spec": "org identifier", "taxonomy": "tax_id -> GOV_ID direct", "rule": "gov_keyword ('ein', 'tin')"},
+  {"what": "bank account in institution fields (MT103 :53B:/:57B: /account line)", "spec": "bank nostro/vostro, not personal", "taxonomy": "account_number -> FIN_ID direct", "rule": "swift_party_account (matches 5[2-8][AD])"}],
+ "formats": [iso, mt103, mt940, fix, nacha, w2, f1099, edifact, cols]}
+json.dump(out, open(sys.argv[1], "w"), indent=1, ensure_ascii=False)
+import collections
+for f in out["formats"]:
+    c = collections.Counter(str(x["personal"]) for x in f["fields"])
+    print(f["id"], len(f["fields"]), dict(c), "never_redact", len(f["never_redact"]))
