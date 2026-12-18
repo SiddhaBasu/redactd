@@ -3,7 +3,8 @@
     THREADS=2 LIMIT=100 python bench/compare.py                 # every tool below on the held-out sets + hard20
     python bench/compare.py presidio redactd_standard           # a subset of tools
 
-Writes bench/out/compare.jsonl (one row per tool x set) and prints a summary. Hard-20 (bench/hard20/cases.py) is
+Writes bench/out/compare.jsonl (one row per tool x set, with a per-doc_type breakdown under "by_doc_type") and
+prints a summary. Hard-20 (bench/hard20/cases.py) is
 scored on its own answer key: must-redact items caught, traps hit, and false-positive spans.
 Every model runs locally on CPU; no document leaves the machine. Held-out sets only: no tool was tuned on them,
 although redactd was tuned on dev splits of the same datasets (an advantage the others don't have).
@@ -14,7 +15,7 @@ sys.path.insert(0, HERE); sys.path.insert(0, ROOT); sys.path.insert(0, os.path.j
 import torch
 torch.set_num_threads(int(os.environ.get("THREADS", 2)))
 import detectors
-from score import score_doc, aggregate
+from score import score_doc, aggregate, aggregate_by, doc_type
 
 def redactd(mode):
     os.environ.setdefault("DISTILLED_DIR", f"{ROOT}/browser/models/redactd-small")
@@ -63,9 +64,11 @@ def rescore():
     old = {(r["tool"], r["set"]): r for r in map(json.loads, open(f"{ROOT}/bench/out/compare.jsonl"))}
     for p in sorted(glob.glob(f"{ROOT}/bench/out/preds/*.jsonl")):
         base = os.path.basename(p)[:-6]; s = next(x for x in SETS if base.endswith("_" + x)); tool = base[:-len(s) - 1]
-        per = [score_doc(gold[s][x["id"]]["text"], gold[s][x["id"]]["spans"], x["spans"]) for x in map(json.loads, open(p))]
+        xs = list(map(json.loads, open(p)))
+        per = [score_doc(gold[s][x["id"]]["text"], gold[s][x["id"]]["spans"], x["spans"]) for x in xs]
         keep = {k: old.get((tool, s), {}).get(k) for k in ("ms_per_1k_chars", "threads", "load_s")}
-        old[(tool, s)] = {"tool": tool, "set": s, "docs": len(per), **aggregate(per), **keep}
+        old[(tool, s)] = {"tool": tool, "set": s, "docs": len(per), **aggregate(per), **keep,
+                          "by_doc_type": aggregate_by(per, [doc_type(gold[s][x["id"]]) for x in xs])}
     with open(f"{ROOT}/bench/out/compare.jsonl", "w") as out:
         for r in old.values(): out.write(json.dumps(r) + "\n")
 
@@ -90,7 +93,7 @@ if __name__ == "__main__":
             with open(f"{ROOT}/bench/out/preds/{name}{os.environ.get('TAG', '')}_{s}.jsonl", "w") as pf:
                 for x in preds: pf.write(json.dumps(x) + "\n")
             res = {"tool": name + os.environ.get("TAG", ""), "set": s, "docs": len(rows), **aggregate(per), "ms_per_1k_chars": round(dt / chars * 1e6, 1),
-                   "threads": torch.get_num_threads(), "load_s": round(load_s, 1)}
+                   "threads": torch.get_num_threads(), "load_s": round(load_s, 1), "by_doc_type": aggregate_by(per, [doc_type(r) for r in rows])}
             print(json.dumps(res), flush=True); out.write(json.dumps(res) + "\n"); out.flush()
         res = {"tool": name + os.environ.get("TAG", ""), "set": "hard20", **hard20(f)}
         print(json.dumps(res), flush=True); out.write(json.dumps(res) + "\n"); out.flush()

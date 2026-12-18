@@ -18,6 +18,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE); sys.path.insert(0, ROOT)
 from gold_policy import excluded
+from score import score_doc, aggregate, aggregate_by, doc_type
 from redactd.coarse import COARSE
 from redactd.types import DIRECT_TYPES
 
@@ -33,6 +34,10 @@ SETS = [  # (name, role, description)
     ("eval_nemotron_fin", "dev", "Nemotron finance, unstructured, 300 docs — used for tuning; optimistic"),
     ("dev_nemotron_fin_structured", "dev", "Nemotron finance, structured, 200 docs — used for tuning"),
     ("dev_nemotron_med", "dev", "Nemotron Health + Healthcare Providers, 200 docs — used for tuning the Medical domain"),
+    ("dev_work", "dev", "Synthetic work pack v1 (emails, chat, HR, salaries ...), 200 docs — template-easy"),
+    ("dev_finance_v2", "dev", "Synthetic finance pack v1 (statements, MT103, ISO 20022, NACHA, tax forms ...), 200 docs"),
+    ("dev_work_hard", "dev", "Synthetic work pack v2 hard (nicknames, initials, obfuscation, wrapped IDs, OCR, traps), 200 docs"),
+    ("dev_finance_hard", "dev", "Synthetic finance pack v2 hard, 200 docs"),
 ]
 ROLE = {n: r for n, r, _ in SETS}
 _P = None
@@ -128,6 +133,9 @@ def main():
                 "wall_s": wall, "leak_check_failures": sum(r["leak_check"] for r in results),
                 "gold_direct_in_output": sum(r["gold_direct_in_output"] for r in results), "gold_direct_values": sum(r["gold_direct_values"] for r in results),
                 "docs_with_gold_direct_in_output": sum(1 for r in results if r["gold_direct_in_output"])}
+            per = [score_doc(r["text"], r["spans"], [tuple(p[:3]) for p in res["preds"]]) for r, res in zip(rows, results)]
+            report["sets"][name]["score"] = aggregate(per)                      # bench/score.py metrics, raw gold
+            report["sets"][name]["by_doc_type"] = aggregate_by(per, [doc_type(r) for r in rows])
             x = report["sets"][name]["raw"]
             print(f'{name:30s} direct {f1(x["direct_r50"])}/{f1(x["direct_r90"])} indirect {f1(x["indirect_r50"])}/{f1(x["indirect_r90"])} '
                   f'prec {f1(x["char_precision"])} policy-indirect {f1(report["sets"][name]["policy"]["indirect_r50"])}/{f1(report["sets"][name]["policy"]["indirect_r90"])} '
@@ -171,6 +179,15 @@ def render(rep):
           "| Set | leak_check failures | Gold direct values still in output | of | Docs affected |", "|---|---:|---:|---:|---:|"]
     for n, s in rep["sets"].items():
         L.append(f'| {n} | {s["leak_check_failures"]} | {s["gold_direct_in_output"]} | {s["gold_direct_values"]} | {s["docs_with_gold_direct_in_output"]} / {s["docs"]} |')
+    L += ["", "## Entity-level and span metrics (`bench/score.py`, raw labels)", "",
+          "All-mentions recall: gold mentions grouped by exact string within a document; an entity counts only if every mention is ≥50% redacted "
+          "(TAB-style, lower bound). Doc-direct: share of documents with every direct identifier caught.", "",
+          "| Set | Direct all-mentions | Indirect all-mentions | Doc-direct | Span P | FP / 1k chars | Type acc |", "|---|---:|---:|---:|---:|---:|---:|"]
+    pc = lambda v: "–" if v is None else f"{100 * v:.1f}"
+    for n, s in rep["sets"].items():
+        x = s.get("score") or {}
+        L.append(f'| {n} | {pc(x.get("direct_entity_recall_all"))} | {pc(x.get("indirect_entity_recall_all"))} | {pc(x.get("doc_direct_recall"))} | '
+                 f'{pc(x.get("span_precision"))} | {x.get("fp_per_1k_chars", "–")} | {pc(x.get("type_accuracy"))} |')
     L += ["", "## Latency (per document, measured inside the worker; all workers busy)", "", "| Set | mean chars | p50 ms | p95 ms | p99 ms | ms / 1k chars | stage share |", "|---|---:|---:|---:|---:|---:|---|"]
     for n, s in rep["sets"].items():
         l = s["latency_ms"]
@@ -185,6 +202,13 @@ def render(rep):
             if dim == "doctype" and len(items) > 25: items = items[:25]
             L += [f"### {title}", "", "| | n | ≥50% | ≥90% |", "|---|---:|---:|---:|"]
             L += [f'| {k} | {v["n"]} | {f1(v["r50"])} | {f1(v["r90"])} |' for k, v in items] + [""]
+        bd = s.get("by_doc_type") or {}
+        if bd:
+            items = sorted(bd.items(), key=lambda kv: -kv[1]["docs"])[:30]
+            L += ["### Per document type (`bench/score.py`, raw labels; largest 30 types)", "",
+                  "| doc_type | docs | direct n | direct ≥50 | direct all-mentions | indirect ≥50 | char P | FP / 1k chars |", "|---|---:|---:|---:|---:|---:|---:|---:|"]
+            L += [f'| {k} | {v["docs"]} | {v["direct_n"]} | {pc(v["direct_recall50"])} | {pc(v["direct_entity_recall_all"])} | {pc(v["indirect_recall50"])} | '
+                  f'{pc(v["char_precision"])} | {v["fp_per_1k_chars"]} |' for k, v in items] + [""]
         pp = s["policy"]["precision_by_pred"]
         L += ["### Character precision by predicted type (policy-adjusted gold)", "", "| predicted | chars | precision |", "|---|---:|---:|"]
         L += [f'| {k} | {v["pred_chars"]} | {f1(v["precision"])} |' for k, v in sorted(pp.items(), key=lambda kv: -kv[1]["pred_chars"])]

@@ -351,3 +351,13 @@ Held-out hard totals: heldout_work_hard 200 docs, 3,741 spans (2,691 direct, 1,0
 - Held-out sets (ids counted only, nothing changed): eval_nemotron_fin_structured 7 duplicate ids; eval_gretel_fin_holdout,
   eval_fin_holdout2, eval_gretel_en, eval_nemotron_med, heldout_work, heldout_finance_v2, heldout_work_hard,
   heldout_finance_hard: 0. All synthetic sets of ours: 0.
+
+## Measurement tooling (evaluator, 18 Dec 2026)
+
+`bench/score.py` (owned by the data engineer / evaluator from 18 Dec 2026) now also reports TAB-style all-mentions
+entity recall: `direct_entity_recall_all`, `indirect_entity_recall_all`, `direct_entities`, `indirect_entities`. Gold
+mentions are grouped by exact string within a document; an entity counts only if every mention is ≥50% covered. It
+also has `aggregate_by()` and `doc_type()`. `bench/report.py` (new "Entity-level and span metrics" table and a per-doc_type
+table per set; dev_work / dev_finance_v2 / dev_work_hard / dev_finance_hard added to SETS) and `bench/compare.py`
+(`by_doc_type` in every compare.jsonl row, also on `--rescore`) use them. Existing keys are unchanged. Tests:
+`tests/test_score.py`.

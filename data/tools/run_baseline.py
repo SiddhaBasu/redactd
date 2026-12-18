@@ -37,20 +37,8 @@ def run_set(ex, path):
         for g in row["spans"]:
             cov = sum(mask[g["start"]:g["end"]]) / (g["end"] - g["start"]); c = lab[f'{g["tier"]}:{g["label"]}']
             c[0] += 1; c[1] += cov >= .5; c[2] += cov >= .9
-    # all-mentions (TAB-style) entity recall: group gold mentions by exact string within a document; an entity counts
-    # as caught only if EVERY mention is >=50% masked. Tier = direct if any mention is direct. Raw gold.
-    ent = collections.Counter()
-    for row, r in zip(rows, res):
-        n = len(row["text"]); mask = [False] * (n + 1)
-        for s_, e_, *_ in r["preds"]:
-            for i in range(max(0, s_), min(n, e_)): mask[i] = True
-        groups = collections.defaultdict(list)
-        for g in row["spans"]: groups[row["text"][g["start"]:g["end"]]].append(g)
-        for ms in groups.values():
-            k = "direct" if any(g["tier"] == "direct" for g in ms) else "indirect"
-            ok = all(sum(mask[g["start"]:g["end"]]) / (g["end"] - g["start"]) >= .5 for g in ms)
-            ent[k + "_n"] += 1; ent[k + "_ok"] += ok; ent[k + "_mentions"] += len(ms)
-    out["entity_all_mentions"] = {k: {"entities": ent[k + "_n"], "mentions": ent[k + "_mentions"], "recall": round(ent[k + "_ok"] / ent[k + "_n"], 4) if ent[k + "_n"] else None}
+    # all-mentions (TAB-style) entity recall now lives in bench/score.py (keys *_entity_recall_all, *_entities)
+    out["entity_all_mentions"] = {k: {"entities": out["raw"][f"{k}_entities"], "mentions": out["raw"][f"{k}_n"], "recall": out["raw"][f"{k}_entity_recall_all"]}
                                   for k in ("direct", "indirect")}
     out["by_label"] = {k: {"n": v[0], "r50": round(v[1] / v[0], 4), "r90": round(v[2] / v[0], 4)} for k, v in sorted(lab.items())}
     out["ms_mean"] = sum(r["ms"] for r in res) / len(res)
