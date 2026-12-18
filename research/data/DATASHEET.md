@@ -1,6 +1,20 @@
-# Datasheet: synthetic work and finance evaluation sets (data engineer, Dec 2026)
+# Datasets
 
-## How the sets were made
+| Name | Split | Pack | Docs | Source / how made | Licence | Location |
+|---|---|---|---|---|---|---|
+| eval_gretel_fin | dev | finance | 200 | Gretel synthetic finance | see data/README | data/eval/ |
+| eval_nemotron_fin | dev | finance | 300 | NVIDIA Nemotron-PII | see data/README | data/eval/ |
+| dev_nemotron_fin_structured | dev | finance | 200 | NVIDIA Nemotron-PII | see data/README | data/eval/ |
+| dev_nemotron_med | dev | medical | 200 | NVIDIA Nemotron-PII | see data/README | data/eval/ |
+| dev_work | dev | work | 200 | our generator `data/tools/gen_work.py`, seed 20261218 (details below) | Apache-2.0 (ours) | data/eval/ |
+| dev_finance_v2 | dev | finance | 200 | our generator `data/tools/gen_finance.py`, seed 20261219 (details below) | Apache-2.0 (ours) | data/eval/ |
+| heldout_work | held-out | work | 200 | separate generator, seed 7310442 | Apache-2.0 (ours) | claude/research-heldout only |
+| heldout_finance_v2 | held-out | finance | 200 | separate generator, seed 5582913 | Apache-2.0 (ours) | claude/research-heldout only |
+| (other held-out sets) | held-out | – | – | listed in research/README.md | – | never opened by experimenters |
+
+## Synthetic work and finance evaluation sets (data engineer, Dec 2026)
+
+### How the sets were made
 
 - **Synthetic only.** Every document is assembled by a Python generator from hand-written templates plus seeded random
   values (`random.Random(seed)`). No hosted LLM, no real people, no scraped data. Names, companies, streets and banks
@@ -20,7 +34,7 @@
   `python data/tools/heldout/gen_work_ho.py`, `python data/tools/heldout/gen_finance_ho.py`. Output is byte-identical
   for a given seed. Counts: `python data/tools/label_stats.py <files>`.
 
-## Gold label policy (decisions)
+### Gold label policy (decisions)
 
 Follows the existing sets (Nemotron/Gretel conventions and `bench/taxonomy.py` tiers).
 
@@ -52,7 +66,7 @@ indirect), matching the existing finance sets. A preset that keeps non-birth dat
 only") can therefore be scored by dropping the indirect `date` gold. Salaries are sensitive but have no label in the
 current taxonomy; they are counted as non-gold here and flagged as a candidate for a future label/preset.
 
-## Sets
+### Sets
 
 | Set | Role | Branch | Docs | Seed | Generator |
 |---|---|---|---:|---:|---|
@@ -76,7 +90,7 @@ Document types (same type names across dev and held-out so per-type numbers line
   claim dev, life beneficiary/death claim held-out), contract (12; MSA/note dev, lease + guaranty held-out),
   csv_export (20; customers/payments/cards dev, chargebacks/wires/AML alerts held-out).
 
-## Counts (from `data/tools/label_stats.py`)
+### Counts (from `data/tools/label_stats.py`)
 
 ### dev_work.jsonl
 
