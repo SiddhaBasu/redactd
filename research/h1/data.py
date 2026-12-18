@@ -60,22 +60,55 @@ def load(mode="standard", sets=DEV, policy=False):
 _CRED_LEFT = re.compile(r"(pass(word|code|phrase)?|pwd|pin|token|secret|api[ _-]?key|cookie|session|ssn|social security|"
                         r"national id|passport|licen[cs]e|tax id|tin|ein|account|acct|iban|policy|claim|member id|"
                         r"customer id|employee id|card)\W{0,4}$", re.I)
-_DOB_LEFT = re.compile(r"(birth|dob|born|d\.o\.b)", re.I)
-NEVER_TYPES = {"NAME", "CONTACT", "GOV_ID", "FIN_ID", "NETWORK"}
+_DOB_CUE = re.compile(r"(birth|dob|born|d\.o\.b)", re.I)
+_EXP_CUE = re.compile(r"(exp|expiry|expiration|valid thru|valid through|good thru|mm\s*/\s*yy)", re.I)
+_EXPIRY = re.compile(r"(0[1-9]|1[0-2])\s*[/-]\s*(\d{2}|20\d{2})")
+_BARE_NUM = re.compile(r"[\d][\d,.' ]*")
+_TAG_LEFT = re.compile(r"</?\s*$"); _TAG_RIGHT = re.compile(r"^\s*/?>")
+# v3 (after CRITIQUE-EXP-001-002 and FP-AUDIT-2): ADDRESS and SECRET are never dropped at all.
+NEVER_TYPES = {"NAME", "CONTACT", "GOV_ID", "FIN_ID", "NETWORK", "ADDRESS", "SECRET"}
+_DELIMS = ("|", "\t", ",", ";")
+
+def _column_header(t, ls, sp):
+    """For a value in a delimited table row, the header cell of its column: the first line of the contiguous block of
+    lines that share the row's delimiter (skipping separator rows like |---|). '' if not a table row."""
+    le = t.find("\n", sp.end); le = len(t) if le < 0 else le
+    line = t[ls:le]
+    d = next((c for c in _DELIMS if line.count(c) >= 2), None)
+    if d is None: return ""
+    col = t[ls:sp.start].count(d); start = ls
+    while start > 0:
+        ps = t.rfind("\n", 0, start - 1) + 1; prev = t[ps:start - 1]
+        if prev.count(d) < 2: break
+        start = ps
+    hdr = t[start:t.find("\n", start) if t.find("\n", start) >= 0 else len(t)]
+    cells = hdr.split(d)
+    return cells[col] if col < len(cells) else ""
 
 def guarded(doc, sp, fin=None):
-    """True if the verifier may NEVER drop this finding. Covers the audit's real-PII shapes: names (incl. lone
-    first/surnames), ID/account/contact types, any digit-bearing non-date value (ages, salaries, policy/claim numbers,
-    oddly formatted IDs), dates after a birth cue, anything right after a credential/ID label, and cities/addresses or
-    demographics on a line that also holds a person-name finding."""
+    """True if the verifier may NEVER drop this finding (v3). Covers the audit's real-PII shapes:
+    - rule/checksum backing; NAME/CONTACT/GOV_ID/FIN_ID/NETWORK/ADDRESS/SECRET findings (ADDRESS and SECRET added in v3);
+    - any digit-bearing non-DATE value (ages, salaries, policy/claim numbers, oddly formatted IDs);
+    - DATE findings that are bare numbers (partial salary "155" of "155,000") or glued to more digits / thousands separators;
+    - card-expiry shapes (MM/YY, MM/YYYY) or an expiry cue nearby;
+    - DATE after a birth cue on the left (64 chars) OR under a table column header with a birth cue (distant header);
+    - anything right after a credential/ID label;
+    - DEMOGRAPHIC/HEALTH/DATE on a line holding a person-name finding (DATE added in v3: card rows);
+    - XML/markup tag names (<Tag> / </Tag>): never dropped here, routed to H4 as a markup rule."""
     if protected(sp) or sp.type in NEVER_TYPES: return True
     t = doc["text"]; v = t[sp.start:sp.end]
     ls = t.rfind("\n", 0, sp.start) + 1; le = t.find("\n", sp.end); le = len(t) if le < 0 else le
-    left = t[max(ls, sp.start - CTX):sp.start]
+    left = t[max(ls, sp.start - CTX):sp.start]; wide_left = t[max(0, sp.start - CTX):sp.start]
+    right = t[sp.end:sp.end + 4]
     if sp.type != "DATE" and any(c.isdigit() for c in v): return True
-    if sp.type == "DATE" and _DOB_LEFT.search(left): return True
+    if sp.type == "DATE":
+        if _BARE_NUM.fullmatch(v.strip()): return True
+        if re.match(r"^[,.]?\d", right) or re.search(r"\d[,.]?$", t[max(0, sp.start - 2):sp.start]): return True
+        if _EXPIRY.fullmatch(v.strip()) or _EXP_CUE.search(wide_left[-24:]): return True
+        if _DOB_CUE.search(wide_left) or _DOB_CUE.search(_column_header(t, ls, sp)): return True
     if _CRED_LEFT.search(left.rstrip()): return True
-    if sp.type in ("ADDRESS", "DEMOGRAPHIC", "HEALTH", "SECRET"):
+    if _TAG_LEFT.search(t[max(0, sp.start - 3):sp.start]) and _TAG_RIGHT.search(t[sp.end:sp.end + 3]): return True
+    if sp.type in ("DEMOGRAPHIC", "HEALTH", "DATE"):
         for o in (fin if fin is not None else doc["fin"]):
             if o.type == "NAME" and ls <= o.start and o.end <= le: return True
     return False

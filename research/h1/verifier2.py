@@ -48,7 +48,7 @@ def curve_on(docs, R, p, base, grid=GRID):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--model", default="logreg"); ap.add_argument("--split", default="doc")
     ap.add_argument("--policy", action="store_true"); ap.add_argument("--tag", default=""); ap.add_argument("--gretel_w", type=float, default=0.5)
-    ap.add_argument("--save_oof"); ap.add_argument("--noguard", action="store_true"); ap.add_argument("--nameguard", action="store_true")
+    ap.add_argument("--save_oof"); ap.add_argument("--noguard", action="store_true"); ap.add_argument("--nameguard", action="store_true"); ap.add_argument("--nolex", action="store_true")
     a = ap.parse_args(); t0 = time.time()
     docs = D.load("standard", D.DEV, policy=a.policy); R = D.rows(docs)
     guard = np.array([D.protected(docs[r[0]]["fin"][r[1]]) if a.noguard else D.guarded(docs[r[0]], docs[r[0]]["fin"][r[1]]) for r in R])
@@ -58,7 +58,9 @@ def main():
     cand = ~guard; y = np.array([r[4] for r in R]); g = np.array([r[0] for r in R])
     w = np.array([a.gretel_w if docs[r[0]]["set"] == "eval_gretel_fin" else 1.0 for r in R])
     # put score and n_sources first so "twofeat" can slice them
-    keys = ["score", "n_sources"] + [k for k in sorted(R[0][2]) if k not in ("score", "n_sources")]
+    LEX_DENSE = ("n_occ", "n_occ_text", "doc_len")
+    keys = ["score", "n_sources"] + [k for k in sorted(R[0][2]) if k not in ("score", "n_sources") and not (a.nolex and k in LEX_DENSE)]
+    if a.nolex: R = [r[:3] + ([x for x in r[3] if not x.startswith(("V:", "SH="))],) + r[4:] for r in R]
     dense = np.array([[r[2][k] for k in keys] for r in R], np.float32)
     X = sparse.hstack([sparse.csr_matrix(dense), FeatureHasher(2 ** 18, input_type="string", alternate_sign=False).transform([r[3] for r in R])]).tocsr()
     is_prim = np.array([d["set"] in D.PRIMARY for d in docs])
@@ -71,10 +73,12 @@ def main():
     ids = np.arange(len(docs))
     dgroups = ids if a.split == "doc" else np.array([D.DEV.index(d["set"]) for d in docs])
     nf = 5 if a.split == "doc" else len(set(dgroups))
-    oof = np.full(len(R), 2.0); honest = np.full(len(R), 2.0); picked = []
+    oof = np.full(len(R), 2.0); honest = np.full(len(R), 2.0); picked = []; unseen = np.zeros(len(R), bool)
+    vals = np.array([docs[r[0]]["text"][docs[r[0]]["fin"][r[1]].start:docs[r[0]]["fin"][r[1]].end] for r in R], dtype=object)
     for k, (tr_d, te_d) in enumerate(GroupKFold(nf).split(ids, groups=dgroups)):
         tr = np.isin(g, tr_d) & cand; te = np.isin(g, te_d) & cand
         oof[te] = fit_predict(a.model, X[tr], y[tr], w[tr], X[te])
+        seen = set(vals[np.isin(g, tr_d)]); unseen[te] = [v not in seen for v in vals[te]]
         inner = np.full(len(R), 2.0)
         for i1d, i2d in GroupKFold(4).split(tr_d, groups=tr_d):
             i1 = np.isin(g, tr_d[i1d]) & cand; i2 = np.isin(g, tr_d[i2d]) & cand
@@ -96,6 +100,11 @@ def main():
     auc = roc_auc_score(y[pc], oof[pc]) if len(set(y[pc])) > 1 else None
     ceiling = D.apply(P_docs, P_R, np.where(cand[rowmap_prim] & (y[rowmap_prim] == 0), 0.0, 2.0), 0.5)
     ceil = round(1 - ceiling["fp_spans"] / base["fp_spans"], 4)
+    pu = pc & unseen
+    auc_unseen = roc_auc_score(y[pu], oof[pu]) if pu.sum() and len(set(y[pu])) > 1 else None
+    tp_u = pu & (y == 1); tp_s = pc & ~unseen & (y == 1)
+    loss_unseen = float((honest[tp_u] < 0.5).mean()) if tp_u.sum() else None; loss_seen = float((honest[tp_s] < 0.5).mean()) if tp_s.sum() else None
+    print(f"unseen-value candidates {pu.sum()} of {pc.sum()} | AUC unseen {auc_unseen and round(auc_unseen, 4)} | true candidates dropped at honest cut-off: unseen {loss_unseen} seen {loss_seen}")
     print("primary: AUC", auc and round(auc, 4), "| guard ceiling (all candidate FPs removed)", ceil)
     print("HONEST", op, "fold thr", picked); print("oracle at bar (optimistic)", V.pick(curve, 0.1, 0.3))
     for c in curve[::5]: print("  ", c)
@@ -112,7 +121,7 @@ def main():
     if a.save_oof: np.save(a.save_oof, oof)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=D.ROOT).stdout.strip()
     rec = {"exp": "EXP-001", "hyp": "H1", "protocol": "v2", "tag": a.tag, "commit": commit, "mode": "standard", "model": a.model, "split": a.split,
-           "policy": a.policy, "guard": not a.noguard, "nameguard": a.nameguard, "gretel_w": a.gretel_w, "primary_sets": D.PRIMARY, "n_docs": len(docs), "n_findings": len(R),
+           "policy": a.policy, "guard": "v3" if not a.noguard else False, "nameguard": a.nameguard, "nolex": a.nolex, "auc_unseen": auc_unseen and round(auc_unseen, 4), "n_unseen_cand": int(pu.sum()), "true_cand_dropped_unseen": loss_unseen, "true_cand_dropped_seen": loss_seen, "gretel_w": a.gretel_w, "primary_sets": D.PRIMARY, "n_docs": len(docs), "n_findings": len(R),
            "n_candidates": int(cand.sum()), "auc_primary": auc and round(auc, 4), "guard_ceiling_fp_removed": ceil,
            "base_primary": {k: base[k] for k in KEYS}, "after_primary": {k: hm[k] for k in KEYS}, "honest": op, "fold_thr": picked,
            "oracle_at_bar": V.pick(curve, 0.1, 0.3), "curve_primary": curve, "per_set": per_set, "secs": round(time.time() - t0)}
