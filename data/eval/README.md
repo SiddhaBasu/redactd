@@ -16,6 +16,8 @@ real personal data.
 | `dev_nemotron_fin_structured.jsonl` | dev (tuned on) | 200 | Nemotron-PII test split, finance domains, structured; disjoint from the held-out structured set | CC-BY-4.0 |
 | `dev_work.jsonl` | dev (tuned on) | 200 | ours: `data/tools/gen_work.py` (templates + seeded values; emails, chat, meeting notes, HR, salaries, reviews, tickets, expenses); see `research/data/DATASHEET.md` | Apache-2.0 (ours) |
 | `dev_finance_v2.jsonl` | dev (tuned on) | 200 | ours: `data/tools/gen_finance.py` (statements, loans, KYC, invoices, MT103, ISO 20022, NACHA, brokerage, W-2/1099, claims, contracts, CSV) | Apache-2.0 (ours) |
+| `dev_work_hard.jsonl` | dev (tuned on) | 200 | ours: `data/tools/gen_work_hard.py` (v2 hard: surface-form variants, obfuscation, wrapped IDs, OCR, non-US formats, traps) | Apache-2.0 (ours) |
+| `dev_finance_hard.jsonl` | dev (tuned on) | 200 | ours: `data/tools/gen_finance_hard.py` (v2 hard) | Apache-2.0 (ours) |
 
 Attribution (CC-BY-4.0): Nemotron-PII © NVIDIA Corporation. Documents are unmodified excerpts; only the label
 taxonomy was mapped.
