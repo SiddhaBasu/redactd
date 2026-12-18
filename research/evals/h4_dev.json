@@ -1,8 +1,8 @@
 {
  "exp": "EXP-003",
  "hyp": "H4",
- "tag": "v1",
- "commit": "4e630fb",
+ "tag": "v1-final",
+ "commit": "4c020d8",
  "mode": "standard",
  "configs": [
   "M0",
@@ -12,7 +12,7 @@
   "M3",
   "M3k"
  ],
- "secs": 8,
+ "secs": 7,
  "sets": {
   "dev_payments_struct": {
    "M0": {
