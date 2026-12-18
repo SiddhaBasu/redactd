@@ -10,3 +10,6 @@
 | 2026-12-18 | Adopt TAB-style entity-level recall and a leak count in bench/score.py (Scout #1) | Cheap, and every experiment needs the right yardstick; assigned to EXA before H1 |
 | 2026-12-18 | Work dev data must not reuse Nemotron-PII or Gretel test-split documents | Our held-out sets come from those splits; reuse would leak held-out data into tuning |
 | 2026-12-18 | H4 (structure parsing) raised to top priority for the next experimenter | Finance v2 baselines: FP/1k is worst on ISO 20022 XML (50.9), W-2 (42.9), trade confirmations (39.9), MT103 (38.1) |
+| 2026-12-18 | H10 keep bar revised to indirect recall (critique: direct-recall ceiling is +0.13 pt) | CRITIQUE-H1-H6-H10.md |
+| 2026-12-18 | H1 gated on an FP label audit first: Gretel dev "false positives" may be unlabelled real PII; a verifier trained on them would learn to leak | CRITIQUE-H1-H6-H10.md |
+| 2026-12-18 | H6 calibrates on data nobody tuned on (dev_work / dev_finance_v2 or a fresh split), not on the old dev sets | CRITIQUE: bounds on tuned data are optimistic |
