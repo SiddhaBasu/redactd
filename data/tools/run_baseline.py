@@ -28,6 +28,10 @@ def run_set(ex, path):
         if not pol: out["by_doc_type"] = {k: aggregate(v) for k, v in sorted(bytype.items())}
     out["gold_direct_in_output"] = sum(r["gold_direct_in_output"] for r in res); out["gold_direct_values"] = sum(r["gold_direct_values"] for r in res)
     out["docs_with_gold_direct_in_output"] = sum(1 for r in res if r["gold_direct_in_output"]); out["leak_check_failures"] = sum(r["leak_check"] for r in res)
+    lk = collections.defaultdict(lambda: [0, 0, 0])
+    for row, r in zip(rows, res):
+        c = lk[row.get("doc_type", "?")]; c[0] += r["gold_direct_in_output"]; c[1] += r["gold_direct_values"]; c[2] += r["leak_check"]
+    out["by_doc_type_leaks"] = {k: {"gold_direct_in_output": v[0], "gold_direct_values": v[1], "leak_check_failures": v[2]} for k, v in sorted(lk.items())}
     # recall per fine label (counts only)
     lab = collections.defaultdict(lambda: [0, 0, 0])
     for row, r in zip(rows, res):
