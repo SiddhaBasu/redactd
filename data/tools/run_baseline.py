@@ -4,7 +4,7 @@
 
 Detection is exactly bench/report.py's (_init/_run: redactd.pipeline.Pipeline.detect, then vault.redact); metrics are
 bench/score.py (score_doc + aggregate) on raw gold and on policy-adjusted gold (bench/gold_policy.excluded), plus
-per-doc-type direct recall and the leak search (gold direct values still present in the redacted output).
+per-doc-type direct recall, all-mentions entity recall (TAB-style, exact-string grouping) and the leak search (gold direct values still present in the redacted output).
 Writes a JSON next to --out if given.
 """
 import argparse, collections, json, os, sys, time
@@ -37,6 +37,21 @@ def run_set(ex, path):
         for g in row["spans"]:
             cov = sum(mask[g["start"]:g["end"]]) / (g["end"] - g["start"]); c = lab[f'{g["tier"]}:{g["label"]}']
             c[0] += 1; c[1] += cov >= .5; c[2] += cov >= .9
+    # all-mentions (TAB-style) entity recall: group gold mentions by exact string within a document; an entity counts
+    # as caught only if EVERY mention is >=50% masked. Tier = direct if any mention is direct. Raw gold.
+    ent = collections.Counter()
+    for row, r in zip(rows, res):
+        n = len(row["text"]); mask = [False] * (n + 1)
+        for s_, e_, *_ in r["preds"]:
+            for i in range(max(0, s_), min(n, e_)): mask[i] = True
+        groups = collections.defaultdict(list)
+        for g in row["spans"]: groups[row["text"][g["start"]:g["end"]]].append(g)
+        for ms in groups.values():
+            k = "direct" if any(g["tier"] == "direct" for g in ms) else "indirect"
+            ok = all(sum(mask[g["start"]:g["end"]]) / (g["end"] - g["start"]) >= .5 for g in ms)
+            ent[k + "_n"] += 1; ent[k + "_ok"] += ok; ent[k + "_mentions"] += len(ms)
+    out["entity_all_mentions"] = {k: {"entities": ent[k + "_n"], "mentions": ent[k + "_mentions"], "recall": round(ent[k + "_ok"] / ent[k + "_n"], 4) if ent[k + "_n"] else None}
+                                  for k in ("direct", "indirect")}
     out["by_label"] = {k: {"n": v[0], "r50": round(v[1] / v[0], 4), "r90": round(v[2] / v[0], 4)} for k, v in sorted(lab.items())}
     out["ms_mean"] = sum(r["ms"] for r in res) / len(res)
     return out
@@ -51,7 +66,7 @@ def main():
         for p in a.sets:
             name = os.path.splitext(os.path.basename(p))[0]; rep["sets"][name] = s = run_set(ex, p)
             x = s["raw"]; print(f'{name}: direct {x["direct_recall50"]}/{x["direct_recall90"]} indirect {x["indirect_recall50"]}/{x["indirect_recall90"]} '
-                                f'doc-direct {x["doc_direct_recall"]} charP {x["char_precision"]} spanP {x["span_precision"]} fp/1k {x["fp_per_1k_chars"]} type {x["type_accuracy"]}', flush=True)
+                                f'all-mentions-direct {s["entity_all_mentions"]["direct"]["recall"]} doc-direct {x["doc_direct_recall"]} charP {x["char_precision"]} spanP {x["span_precision"]} fp/1k {x["fp_per_1k_chars"]} type {x["type_accuracy"]}', flush=True)
     if a.out: json.dump(rep, open(a.out, "w"), indent=1)
     if a.md: open(a.md, "w").write(render(rep, a.title))
 
@@ -68,6 +83,12 @@ def render(rep, title):
         x = s["raw"]
         L.append(f'| {n} | {s["docs"]} | {x["direct_n"]} | {pc(x["direct_recall50"])} | {pc(x["direct_recall90"])} | {x["indirect_n"]} | {pc(x["indirect_recall50"])} | {pc(x["indirect_recall90"])} | '
                  f'{pc(x["doc_direct_recall"])} | {pc(x["char_precision"])} | {pc(x["span_precision"])} | {x["fp_per_1k_chars"]} | {pc(x["type_accuracy"])} | {x["over_redaction"]} |')
+    L += ["", "## All-mentions entity recall (raw gold)", "", "Mentions grouped by exact string within a document (TAB-style lower bound; no co-reference across "
+          "surface forms). An entity counts only if every mention is ≥50% masked.", "",
+          "| Set | Direct entities | Direct mentions | Direct all-mentions recall | Indirect entities | Indirect all-mentions recall |", "|---|---:|---:|---:|---:|---:|"]
+    for n, s in rep["sets"].items():
+        e = s["entity_all_mentions"]
+        L.append(f'| {n} | {e["direct"]["entities"]} | {e["direct"]["mentions"]} | {pc(e["direct"]["recall"])} | {e["indirect"]["entities"]} | {pc(e["indirect"]["recall"])} |')
     L += ["", "## Policy-adjusted gold (`bench/gold_policy.py`)", "", "| Set | Direct @50 | Direct @90 | Indirect @50 | Indirect @90 | Doc-direct | Char P | Span P | FP / 1k chars |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for n, s in rep["sets"].items():
         x = s["policy"]
