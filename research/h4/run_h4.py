@@ -20,14 +20,24 @@ CONFIGS = {"M0": H4(), "M1": H4(mask=True), "M1b": H4(mask=True, variant="uses2"
 KEYS = ("direct_recall50", "direct_recall90", "indirect_recall50", "indirect_recall90", "direct_entity_recall_all", "doc_direct_recall",
         "char_precision", "span_precision", "fp_per_1k_chars", "type_accuracy", "fp_spans", "direct_n", "indirect_n")
 
-from redactd.post import finalize as product_finalize
+from redactd.post import finalize as product_finalize, Span
+sys.path.insert(0, os.path.join(ROOT, "research/h4b"))
+from fields import field_spans
+FIELD_CFGS = {"F": ("all", False), "F-nacha": ("nacha", False), "F-edi": ("edi", False),
+              "F2": ("all", True), "F2-nacha": ("nacha", True), "F2-edi": ("edi", True)}
 
 def _doc(args):
     row, sp, cfgs = args
     t = row["text"]; out = {}
     direct = sorted({t[g["start"]:g["end"]] for g in row["spans"] if g["tier"] == "direct"})
     for name in cfgs:
-        if name == "PROD": fin = product_finalize(t, sp, Options())                       # frozen product wiring (redactd/post.py)
+        if name in FIELD_CFGS:                                                           # H4b: PROD + field typing (EXP-004)
+            which, ruled = FIELD_CFGS[name]
+            src = "rules" if ruled else "structure"   # F2*: rule-backed (type wins in merge, exempt from model-only shape checks)
+            extra = [Span(a_, b_, ty, src, None, lab, ["typed by its field position"], [src, "structure"] if ruled else ["structure"])
+                     for a_, b_, ty, lab in field_spans(t, which)]
+            fin = product_finalize(t, list(sp) + extra, Options())
+        elif name == "PROD": fin = product_finalize(t, sp, Options())                       # frozen product wiring (redactd/post.py)
         elif name == "PRODk": fin = product_finalize(t, sp, Options(institution_ids="keep"))
         else: fin = finalize_h4(t, sp, Options(structure=False), CONFIGS[name])
         preds = [(s.start, s.end, s.type) for s in fin]
@@ -44,6 +54,7 @@ def main():
     import data as D
     ap = argparse.ArgumentParser(); ap.add_argument("--sets", nargs="*", default=["dev_payments_struct"] + [s for s in D.DEV if s != "dev_payments_struct"])
     ap.add_argument("--configs", default="M0,M1,M1b,M2,M3,M3k"); ap.add_argument("--out", default=""); ap.add_argument("--tag", default="")
+    ap.add_argument("--exp", default="EXP-003")
     a = ap.parse_args(); cfgs = a.configs.split(","); t0 = time.time(); rep = {}
     with ProcessPoolExecutor(os.cpu_count()) as ex:
         for s in a.sets:
@@ -67,7 +78,7 @@ def main():
                              f" | inst d50 {I['direct_recall50']}")
                 print(line, flush=True)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
-    rec = {"exp": "EXP-003", "hyp": "H4", "tag": a.tag, "commit": commit, "mode": "standard", "configs": cfgs, "secs": round(time.time() - t0),
+    rec = {"exp": a.exp, "hyp": "H4b" if a.exp == "EXP-004" else "H4", "tag": a.tag, "commit": commit, "mode": "standard", "configs": cfgs, "secs": round(time.time() - t0),
            "sets": {s: {c: {"all": {k: v["all"][k] for k in KEYS}, "leaks": v["leaks"], "direct_values": v["direct_values"], "leak_check": v["leak_check"],
                             **({"party_only": {k: v["party_only"][k] for k in KEYS}, "institution": {k: v["institution"][k] for k in KEYS}, "by_doc_type": v["by_doc_type"]} if "party_only" in v else {})}
                         for c, v in cs.items()} for s, cs in rep.items()}}
