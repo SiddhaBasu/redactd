@@ -137,7 +137,8 @@ def main():
                 "wall_s": wall, "leak_check_failures": sum(r["leak_check"] for r in results),
                 "gold_direct_in_output": sum(r["gold_direct_in_output"] for r in results), "gold_direct_values": sum(r["gold_direct_values"] for r in results),
                 "docs_with_gold_direct_in_output": sum(1 for r in results if r["gold_direct_in_output"]),
-                "direct_in_output_where": [w for r in results for w in r["direct_in_output_where"]]}
+                # withheld for held-out sets: their individual misses are not to be read (data/eval/README.md)
+                "direct_in_output_where": [] if ROLE.get(name) == "held-out" else [w for r in results for w in r["direct_in_output_where"]]}
             per = [score_doc(r["text"], r["spans"], [tuple(p[:3]) for p in res["preds"]]) for r, res in zip(rows, results)]
             report["sets"][name]["score"] = aggregate(per)                      # bench/score.py metrics, raw gold
             report["sets"][name]["by_doc_type"] = aggregate_by(per, [doc_type(r) for r in rows])

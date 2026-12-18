@@ -167,6 +167,7 @@ def is_nonpersonal_date(v: str) -> bool:
 _DATE_CUE_RX = re.compile(lex.DATE_CUE_PATTERN, re.ASCII | re.IGNORECASE)
 _DURATION_RX = re.compile(lex.DURATION_PATTERN, re.ASCII | re.IGNORECASE)
 _LABEL_RX = re.compile(r"[A-Za-z]|[A-Z]+(?: [A-Z]+)*", re.ASCII)
+_SECRET_LABELS = frozenset(lex.SECRET_LABELS)
 
 def implausible(v: str, sp: Span) -> bool:
     """Shape checks for findings that ONLY a model made (no rule agrees): dates without any date in them, bare
@@ -176,7 +177,7 @@ def implausible(v: str, sp: Span) -> bool:
     if TRIM_WHY in sp.why: return False    # a value cut off a field name ("?32JOHN DOE" -> "JOHN DOE") is not a label
     v = v.strip(WS)
     if sp.type == "DATE": return _DATE_CUE_RX.search(v) is None or _DURATION_RX.fullmatch(v) is not None
-    if sp.type == "SECRET": return _LABEL_RX.fullmatch(v) is not None   # "CVV", "SWIFT BIC", "D"
+    if sp.type == "SECRET": return len(v) == 1 and v.isascii() and v.isalpha() or (_LABEL_RX.fullmatch(v) is not None and v.lower() in _SECRET_LABELS)   # "CVV", "SWIFT BIC", "D"
     return False
 
 def passes_filters(text: str, sp: Span, o: Options, allow: frozenset) -> bool:

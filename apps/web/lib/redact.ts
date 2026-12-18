@@ -143,13 +143,14 @@ export const isNonpersonalDate = (v: string) => NONPERSONAL_DATE_RX.test(strip(v
 const DATE_CUE_RX = new RegExp(LEX.date_cue_pattern, "i");
 const DURATION_RX = new RegExp(`^(?:${LEX.duration_pattern})$`, "i");
 const LABEL_RX = /^(?:[A-Za-z]|[A-Z]+(?: [A-Z]+)*)$/;   // "CVV", "SWIFT BIC", "D"
+const SECRET_LABELS = new Set<string>(LEX.secret_labels);
 /** Shape checks for findings that ONLY a model made (no rule agrees). Mirrors redactd/post.py implausible(). */
 export function implausible(v: string, sp: Span): boolean {
   if (sp.source === "rules" || (sp.sources ?? []).includes("rules")) return false;
   if ((sp.why ?? []).includes(TRIM_WHY)) return false;   // a value cut off a field name ("?32JOHN DOE" -> "JOHN DOE") is not a label
   v = strip(v);
   if (sp.type === "DATE") return !DATE_CUE_RX.test(v) || DURATION_RX.test(v);
-  if (sp.type === "SECRET") return LABEL_RX.test(v);
+  if (sp.type === "SECRET") return /^[A-Za-z]$/.test(v) || (LABEL_RX.test(v) && SECRET_LABELS.has(v.toLowerCase()));
   return false;
 }
 

@@ -120,6 +120,16 @@ GLUE_PATTERN = r"(?<=\d)(?=[A-Z][a-z])|(?<=[a-z]{2})(?=\d{4})|(?<=\d{4})(?=[A-Z]
 # Generic words that are never personal data on their own: pronouns, contract roles and defined terms, field labels.
 # A finding whose whole (normalised) text is one of these is dropped unless the user added it. Built from general
 # knowledge plus the most frequent false positives on the DEV sets.
+# Field labels a model sometimes tags as SECRET ("Card CVV field"). A model-only SECRET that is one of these (or a
+# single letter) is a label, not a value. A closed list, not a shape: an all-caps surname fused to a tag
+# ("ORDCUSTPRICE/DMITRI") also looks like a label by shape alone, and dropping it leaked the name.
+SECRET_LABELS = sorted({
+    "cvv", "cvv2", "cvc", "cvc2", "cid", "csc", "pin", "otp", "tan", "bic", "swift", "swift bic", "swift code", "bic code",
+    "iban", "ssn", "sin", "nin", "ein", "tin", "itin", "vat", "aba", "sort code", "routing", "account", "acct", "card",
+    "password", "passcode", "pwd", "pass", "user", "username", "login", "token", "api key", "key", "secret", "code",
+    "id", "ref", "dob", "exp", "expiry", "mfa", "2fa", "puk", "mrn", "npi", "dea",
+})
+
 GENERIC_TERMS = sorted({
     # pronouns and determiners
     "i", "we", "you", "he", "she", "they", "it", "me", "us", "him", "her", "them", "my", "our", "your", "his", "their", "its", "ours", "yours",

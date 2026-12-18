@@ -25,6 +25,8 @@ def test_secret_capitalised_labels_dropped_but_tokens_kept():
     assert not kept("Card CVV field", "CVV", "SECRET")
     for v in ["sl", "lll llll llll", "JaneD", "Summer"]:
         assert kept(f"user {v} logged in", v, "SECRET"), v
+    # a capitalised word fused to a tag is a value, not a label (surname glued to a SWIFT-style field code)
+    assert kept("ORDCUSTPRICE/DMITRI", "PRICE", "SECRET")
 
 def test_generic_geography_words_dropped():
     assert not kept("we operate in global markets", "global", "ORG")
