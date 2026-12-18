@@ -9,3 +9,4 @@
 | 2026-12-18 | NVIDIA gliner-PII and OpenMed held-out scores flagged as possibly contaminated (trained on Nemotron-PII/Gretel data that our held-out sets come from) | Scout B05 |
 | 2026-12-18 | Adopt TAB-style entity-level recall and a leak count in bench/score.py (Scout #1) | Cheap, and every experiment needs the right yardstick; assigned to EXA before H1 |
 | 2026-12-18 | Work dev data must not reuse Nemotron-PII or Gretel test-split documents | Our held-out sets come from those splits; reuse would leak held-out data into tuning |
+| 2026-12-18 | H4 (structure parsing) raised to top priority for the next experimenter | Finance v2 baselines: FP/1k is worst on ISO 20022 XML (50.9), W-2 (42.9), trade confirmations (39.9), MT103 (38.1) |
