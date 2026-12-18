@@ -348,7 +348,9 @@ Held-out hard totals: heldout_work_hard 200 docs, 3,741 spans (2,691 direct, 1,0
   `__dup1` to the later row's id; text, spans, other fields and line order are unchanged. The `doc_type` backfill for
   these rows was re-checked against the source by exact text match: both documents of each pair have the same
   document_type, so no change was needed.
-- Held-out sets (ids counted only, nothing changed): eval_nemotron_fin_structured 7 duplicate ids; eval_gretel_fin_holdout,
+- Held-out eval_nemotron_fin_structured: 7 duplicate ids renamed `__dupN` with the supervisor's approval, using
+  `data/tools/dedupe_ids.py --ids-only` (never compares or prints text); text, spans, other fields and line order were verified
+  identical by script. Other held-out sets (ids counted only, nothing changed): eval_gretel_fin_holdout,
   eval_fin_holdout2, eval_gretel_en, eval_nemotron_med, heldout_work, heldout_finance_v2, heldout_work_hard,
   heldout_finance_hard: 0. All synthetic sets of ours: 0.
 
