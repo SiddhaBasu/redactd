@@ -17,3 +17,5 @@
 | 2026-12-18 | Duplicate document ids in eval_nemotron_fin (2) and dev_nemotron_fin_structured (1) to be fixed on dev sets; held-out sets checked by the data engineer | FP-AUDIT.md hygiene note |
 | 2026-12-18 | Hard v2 sets accepted (dev on program branch, held-out on research-heldout); doc_type added to every set, verified text/spans/ids byte-identical | Merge check by supervisor |
 | 2026-12-18 | H13 (recall on hard text) opened: doc-level direct recall is 81-87% on the hard sets vs 99% on v1 | Data engineer baselines |
+| 2026-12-18 | B10 field dictionary accepted as H4 input; H4 to classify by party-vs-agent role (ISO 20022 ancestor, FIX PartyRole), not by leaf tag | Scout B10: current rules tag bank/agent names and addresses as personal |
+| 2026-12-18 | OWNER DECISION PENDING: are institutional identifiers (bank BICs, ABA routing numbers, employer EINs, bank-side accounts in MT 53B/57B) personal? Today they are gold direct types | Specs say not personal; changing it changes gold and the direct denominator |
