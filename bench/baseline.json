@@ -437,7 +437,7 @@
    "leak_check_failures": 0
   }
  },
- "standard:all@avx_vnni": {
+ "standard:all@avx512_vnni+avx_vnni": {
   "dev_finance_hard": {
    "char_precision": 67.99425780360988,
    "direct_r50": 99.64028776978417,
@@ -875,7 +875,7 @@
    "leak_check_failures": 0
   }
  },
- "thorough:50@avx_vnni": {
+ "thorough:50@avx512_vnni+avx_vnni": {
   "dev_finance_hard": {
    "char_precision": 67.09404623883243,
    "direct_r50": 99.80430528375734,

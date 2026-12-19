@@ -21,9 +21,8 @@ def cpu_class():
     so model-mode baselines are kept per class ("standard:all@avx512_vnni"), falling back to the plain key."""
     try: flags = open("/proc/cpuinfo").read()
     except OSError: return "none"
-    for f in ("avx512_vnni", "avx_vnni"):
-        if f" {f}" in flags: return f
-    return "none"
+    have = sorted({f for f in ("avx512_vnni", "avx_vnni") if f" {f}" in flags})
+    return "+".join(have) or "none"
 plain = f"{a.mode}:{a.limit or 'all'}"; tag = f"gate_{a.mode}_{a.limit or 'all'}"
 key = plain if a.mode == "rules" else f"{plain}@{os.environ.get('GATE_CPU_CLASS') or cpu_class()}"
 if not a.reuse:
