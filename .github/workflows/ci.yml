@@ -84,7 +84,7 @@ jobs:
         if: steps.secret.outputs.ok == 'true'
         run: python bench/gate.py --mode standard
       - name: Thorough, 50 docs per set - same gate
-        if: steps.secret.outputs.ok == 'true'
+        if: always() && steps.secret.outputs.ok == 'true'
         run: python bench/gate.py --mode thorough --limit 50
       - name: Keep the gate reports (metrics only, no document text) for baseline refreshes
         if: always() && steps.secret.outputs.ok == 'true'

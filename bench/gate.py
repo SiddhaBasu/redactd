@@ -16,7 +16,16 @@ ap.add_argument("--mode", default="thorough"); ap.add_argument("--limit", type=i
 ap.add_argument("--update", action="store_true"); ap.add_argument("--tolerance", type=float, default=0.5)
 ap.add_argument("--reuse", action="store_true", help="score an existing bench/out/report_gate_*.json instead of re-running")
 a = ap.parse_args()
-key = f"{a.mode}:{a.limit or 'all'}"; tag = f"gate_{a.mode}_{a.limit or 'all'}"
+def cpu_class():
+    """int8 kernels give slightly different scores on CPUs with AVX512-VNNI, AVX-VNNI or neither, and CI runners vary,
+    so model-mode baselines are kept per class ("standard:all@avx512_vnni"), falling back to the plain key."""
+    try: flags = open("/proc/cpuinfo").read()
+    except OSError: return "none"
+    for f in ("avx512_vnni", "avx_vnni"):
+        if f" {f}" in flags: return f
+    return "none"
+plain = f"{a.mode}:{a.limit or 'all'}"; tag = f"gate_{a.mode}_{a.limit or 'all'}"
+key = plain if a.mode == "rules" else f"{plain}@{os.environ.get('GATE_CPU_CLASS') or cpu_class()}"
 if not a.reuse:
     subprocess.run([sys.executable, f"{ROOT}/bench/report.py", "--mode", a.mode, "--limit", str(a.limit), "--tag", tag], check=True)
 rep = json.load(open(f"{ROOT}/bench/out/report_{tag}.json"))
@@ -27,7 +36,8 @@ path = f"{ROOT}/bench/baseline.json"
 base_all = json.load(open(path)) if os.path.exists(path) else {}
 if a.update:
     base_all[key] = cur; json.dump(base_all, open(path, "w"), indent=1, sort_keys=True); print("baseline updated:", key); sys.exit(0)
-base = base_all.get(key)
+base = base_all.get(key) or base_all.get(plain)
+print("baseline:", key if key in base_all else plain)
 if base is None: sys.exit(f"no baseline for {key}; run with --update")
 fail = []
 for n, c in cur.items():
