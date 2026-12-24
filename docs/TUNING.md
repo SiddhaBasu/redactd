@@ -56,7 +56,13 @@ python bench/autotune.py score
 
 This prints recall, precision and "direct in output" for every tune and confirm set. It also shows the change since
 the last run, and appends a line to `bench/out/tune/history.jsonl`, so you can see whether each edit helped. To find
-what to fix on the committed dev sets, use `python bench/devtools.py eval --miss 30 --fp 30`.
+what to fix, list the most common misses and false positives on the tune split:
+
+```bash
+python bench/autotune.py misses tune_work_hard
+```
+
+It only reads tune sets, so the confirm split stays a fair check.
 
 If you change a rule, also update `apps/web/lib/redact.ts` where needed and re-export the rules
 (`python -m redactd.rules --export`). `tests/test_rule_parity.py` checks that Python and TypeScript agree.

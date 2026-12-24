@@ -3,6 +3,7 @@
     python bench/autotune.py all        # gen -> cache -> search -> confirm -> report: the usual command
     python bench/autotune.py apply      # write an ACCEPTED proposal into the code (Python + browser export)
     python bench/autotune.py score      # score the code as it is now and log it (use after editing rules)
+    python bench/autotune.py misses tune_work_hard   # what the tune split still misses, to guide rule edits
 
 Steps (each also runs on its own):
   gen      Fresh synthetic documents from the five dev generators (data/tools/gen_*.py), with new seeds. Two splits:
@@ -346,6 +347,26 @@ def score(workers):
               ("direct_r50", "direct_r90", "indirect_r90", "precision") if row[k] is not None and last.get(k) is not None)
               + f", direct in output {last['direct_in_output']} -> {row['direct_in_output']}")
 
+def misses(names, top):
+    """Most common missed gold values and false positives on TUNE sets (synthetic or dev: safe to read). The confirm
+    split is never shown, so it stays a fair check."""
+    allowed = set(tune_sets()); bad = [n for n in names if n not in allowed]
+    assert not bad, f"misses only reads tune sets (confirm stays unseen): {bad}"
+    mc, fc, lc = collections.Counter(), collections.Counter(), collections.Counter()
+    for n, row, sp in load(names):
+        text = row["text"]; fin = finalize(text, sp, Options()); m = np.zeros(len(text) + 1, bool); gm = np.zeros(len(text) + 1, bool)
+        for x in fin: m[x.start:x.end] = True
+        for g in row["spans"]:
+            gm[g["start"]:g["end"]] = True
+            if m[g["start"]:g["end"]].mean() < 0.9:
+                kind = row.get("doc_type") or row.get("domain", "")
+                mc[(g["tier"], g["label"], kind, text[g["start"]:g["end"]][:50])] += 1; lc[(g["tier"], g["label"], kind)] += 1
+        for x in fin:
+            if gm[x.start:x.end].mean() < 0.5: fc[(x.type, "+".join(x.sources), text[x.start:x.end][:40])] += 1
+    print("missed (tier, label, document type): count"); [print(f"  {v:4d}  {k}") for k, v in lc.most_common(top)]
+    print("\nmissed values"); [print(f"  {v:4d}  {k}") for k, v in mc.most_common(top)]
+    print("\nfalse positives (type, detectors, text)"); [print(f"  {v:4d}  {k}") for k, v in fc.most_common(top)]
+
 def apply(force):
     prop = json.load(open(os.path.join(OUT, "proposal.json"))); v = prop.get("confirm", {}).get("verdict")
     if v != "ACCEPT" and not force: sys.exit(f"verdict is {v}: not applying (use --force to override)")
@@ -360,7 +381,9 @@ def apply(force):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["all", "gen", "cache", "search", "confirm", "report", "score", "apply"])
+    ap.add_argument("cmd", choices=["all", "gen", "cache", "search", "confirm", "report", "score", "misses", "apply"])
+    ap.add_argument("sets", nargs="*", help="for misses: tune sets to read (default: all generated tune sets)")
+    ap.add_argument("--top", type=int, default=25)
     ap.add_argument("--scale", type=int, default=3, help="x 200 generated documents per pack per split (default 3)")
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 4)
     ap.add_argument("--force", action="store_true", help="apply even if the verdict is not ACCEPT")
@@ -371,4 +394,5 @@ if __name__ == "__main__":
     if a.cmd in ("all", "confirm"): prop = confirm(a.workers); log_history("autotune", prop["confirm"]["proposed"])
     if a.cmd in ("all", "report"): report(json.load(open(os.path.join(OUT, "proposal.json"))))
     if a.cmd == "score": score(a.workers)
+    if a.cmd == "misses": misses(a.sets or generated("tune"), a.top)
     if a.cmd == "apply": apply(a.force)
