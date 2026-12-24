@@ -243,6 +243,5 @@ apps/api/*.db
 apps/web/test-results/
 bench/out/preds/
 
-# autotune: generated documents and model caches (rebuilt by bench/autotune.py)
-bench/out/tune/data/
-bench/out/tune/raw/
+# autotune: generated documents, model caches, reports and history stay on the machine that ran them
+bench/out/tune/
