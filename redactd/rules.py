@@ -134,8 +134,37 @@ ORG_NOT_FIRST = (r"(?!(?:To|In|For|Of|On|At|By|From|With|And|Or|As|If|Dear|Re|Su
 def R(id, type, pattern, why, flags="", validator=None):
     return {"id": id, "type": type, "pattern": pattern, "flags": flags, "validator": validator, "why": why}
 
+# Obfuscated emails: "name (at) firm.com", "name[at]firm[dot]io", "NAME AT FIRM.NET", "name at firm dot net".
+# A bare " at " is common English ("arrived at Amazon.com"), so it counts only with a spelled-out " dot " or an
+# all-caps " AT "; the bracketed (at) / [at] forms take either kind of dot. The address must end in a known TLD.
+_TLDS = "com|net|org|io|co|uk|us|ca|au|de|fr|nl|eu|ch|se|no|dk|ie|in|sg|jp|nz|za|es|it|be|at|edu|gov|info|biz|ai|app|dev|me|tv"
+TLD = "(?:" + _TLDS + "|" + _TLDS.upper() + ")"
+SPELLED_DOT = r"(?:\s(?:dot|DOT)\s|\s?[\[(](?:dot|DOT)[\])]\s?)"
+ANY_DOT = rf"(?:\.|{SPELLED_DOT})"
+EMAIL_LOCAL = rf"(?<![\w.+-])[\w+-]{{1,64}}(?:{ANY_DOT}[\w+-]{{1,64}}){{0,3}}"
+EMAIL_LABEL = r"[\w-]{1,63}"
+# Action-item owners in meeting notes ("  C.M.: draft budget", "- TB: follow up ..."): initials before a colon at the
+# start of a line, followed by an action verb so headings such as "RE:" or "SSN:" are not taken as names.
+ACTION_VERBS = ("draft|send|check|follow up|review|share|update|book|chase|confirm|prepare|schedule|own|investigate|fix|"
+                "write|circulate|finalise|finalize|submit|set up|organise|organize|sign|approve|call|email|ping|reply|draft up")
+
 RULES = [
     R("email", "CONTACT", r"(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}", "email address pattern"),
+    R("email_obfuscated", "CONTACT",
+      rf"{EMAIL_LOCAL}\s?[\[(](?:at|AT)[\])]\s?{EMAIL_LABEL}(?:{ANY_DOT}{EMAIL_LABEL}){{0,3}}{ANY_DOT}{TLD}\b"
+      rf"|{EMAIL_LOCAL}\s(?:at|AT)\s{EMAIL_LABEL}(?:{ANY_DOT}{EMAIL_LABEL}){{0,3}}{SPELLED_DOT}{TLD}\b"
+      rf"|{EMAIL_LOCAL}\sAT\s{EMAIL_LABEL}(?:\.{EMAIL_LABEL}){{0,3}}\.{TLD}\b",
+      "email address written to dodge filters (name (at) firm dot com)"),
+    R("ssn_wrapped", "GOV_ID", r"\b\d{3}-\d{2}\n-?\d{4}\b|\b\d{3}-?\n\d{2}-\d{4}\b|\b\d{3}-\d{2}-\n\d{4}\b", "US social security number broken across a line"),
+    R("uk_nino", "GOV_ID", r"\b(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z](?:[ \n]?\d){6}[ \n]?[A-D]\b", "UK National Insurance number pattern"),
+    R("phone_spaced", "CONTACT", r"(?<![\w.,])\d(?: \d){9,11}(?!\w)(?![.,]\d)(?! \d)", "phone number typed digit by digit (2 4 5 9 3 0 1 8 4 3)"),
+    R("chat_handle", "NAME", r"(?<![\w:])\d{1,2}:\d{2}(?::\d{2})?\s(?!(?:am|pm)\b)([a-z][a-z0-9_-]{1,30}(?:\.[a-z0-9_-]{1,30}){0,2})(?=: )", "chat user name after a message timestamp"),
+    R("action_owner", "NAME", rf"\n[ \t]{{0,8}}(?:[-*\u2022][ \t]{{1,3}})?((?:[A-Z]\.){{2,3}}|[A-Z]{{2,3}})(?=:\s(?:{ACTION_VERBS})\b)", "initials of an action-item owner in meeting notes"),
+    R("signoff_name", "NAME", r"\n(?:> ?){0,4}((?:[A-Z]\.){1,3}[A-Z]?|[A-Z]{2,3}|[A-Z][a-z]{1,15})\n(?:> ?){0,4}(?:\n(?:> ?){0,4})?(?:Sent from my |From: |On [A-Z][a-z]{2} )", "sign-off name or initials above 'Sent from my ...' or a quoted reply header"),
+    R("cvv_after_expiry", "SECRET", r"\b(?:\d[ -]?){12,18}\d[|,;\t] ?(?:0[1-9]|1[0-2])/\d{2}[|,;\t] ?(\d{3,4})(?=[|,;\t\n])", "card security code after a card number and expiry in a record"),
+    R("per_surname_first", "NAME", r"\b(?:Per|per|cc|CC|cc:|with) ([A-Z][a-z'-]{1,30}, [A-Z][a-z'-]{1,30}),", "name written 'Surname, First' after 'per' or 'cc'"),
+    R("street_caps", "ADDRESS", rf"\b\d{{1,6}}[A-Z]?\s(?:[A-Z]{{2,20}}\s){{1,4}}(?:{STREET_SUFFIX.upper()})\b", "street address in capitals (scanned statements)"),
+    R("listed_surname_first", "NAME", r"(?:\|[ \t]|\b(?:To|From|Cc|Bcc|Employee|Manager|Name|Attendees|Reviewer|Approver)\s?:[ \t]{1,4})([A-Z][a-z'-]{1,30}, [A-Z][a-z'-]{1,30})(?=[ \t]{0,40}(?:\||\(|\n))", "name written 'Surname, First' in a table cell or after a To:/Employee: field"),
     R("url", "CONTACT", r"\bhttps?://[^\s<>\"')]+|\bwww\.[^\s<>\"')]+", "URL pattern", validator="personal_url"),
     R("ipv4", "NETWORK", r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b", "IPv4 address pattern"),
     R("ipv6", "NETWORK", r"\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b|\b(?:[0-9a-fA-F]{1,4}:){1,7}:(?:[0-9a-fA-F]{1,4}:?){0,6}[0-9a-fA-F]{0,4}\b", "IPv6 address pattern"),

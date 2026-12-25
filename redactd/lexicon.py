@@ -167,5 +167,9 @@ GENERIC_TERMS = sorted({
     "retirement plan", "privacy policy", "code of ethics", "corporate governance guidelines",
     "global", "jurisdiction", "national", "international", "digital", "local", "industry", "market", "markets", "domestic", "region",
     "regions", "regional", "hub", "worldwide", "nationwide", "overseas", "headquarters",
+    # workplace tools, mail prefixes, currencies and team words (most frequent false positives on the work tune split).
+    # Not job titles: "Recruiter" or "Account Manager" next to a person is an occupation (indirect personal data).
+    "fwd", "fw", "onedrive", "sharepoint", "google drive", "dropbox", "slack", "teams", "microsoft teams", "zoom", "jira", "confluence",
+    "usd", "eur", "gbp", "new joiner", "new joiners", "new hire", "new hires", "payroll team", "on-call",
 })
 
