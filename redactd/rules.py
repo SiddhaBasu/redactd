@@ -143,6 +143,8 @@ SPELLED_DOT = r"(?:\s(?:dot|DOT)\s|\s?[\[(](?:dot|DOT)[\])]\s?)"
 ANY_DOT = rf"(?:\.|{SPELLED_DOT})"
 EMAIL_LOCAL = rf"(?<![\w.+-])[\w+-]{{1,64}}(?:{ANY_DOT}[\w+-]{{1,64}}){{0,3}}"
 EMAIL_LABEL = r"[\w-]{1,63}"
+# Function words that end up as the local part or host in prose ("look at this dot com bubble").
+EMAIL_STOP = r"(?:this|that|these|those|it|the|a|an|them|him|her|us|me|you|home|work|least|most|all|once|first|last|one|which|what)\s"
 # Action-item owners in meeting notes ("  C.M.: draft budget", "- TB: follow up ..."): initials before a colon at the
 # start of a line, followed by an action verb so headings such as "RE:" or "SSN:" are not taken as names.
 ACTION_VERBS = ("draft|send|check|follow up|review|share|update|book|chase|confirm|prepare|schedule|own|investigate|fix|"
@@ -152,12 +154,16 @@ RULES = [
     R("email", "CONTACT", r"(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}", "email address pattern"),
     R("email_obfuscated", "CONTACT",
       rf"{EMAIL_LOCAL}\s?[\[(](?:at|AT)[\])]\s?{EMAIL_LABEL}(?:{ANY_DOT}{EMAIL_LABEL}){{0,3}}{ANY_DOT}{TLD}\b"
-      rf"|{EMAIL_LOCAL}\s(?:at|AT)\s{EMAIL_LABEL}(?:{ANY_DOT}{EMAIL_LABEL}){{0,3}}{SPELLED_DOT}{TLD}\b"
+      rf"|(?<![\w.+-])(?!{EMAIL_STOP}){EMAIL_LOCAL}\s(?:at|AT)\s(?!{EMAIL_STOP}){EMAIL_LABEL}(?:{ANY_DOT}{EMAIL_LABEL}){{0,3}}{SPELLED_DOT}{TLD}\b"
       rf"|{EMAIL_LOCAL}\sAT\s{EMAIL_LABEL}(?:\.{EMAIL_LABEL}){{0,3}}\.{TLD}\b",
       "email address written to dodge filters (name (at) firm dot com)"),
     R("ssn_wrapped", "GOV_ID", r"\b\d{3}-\d{2}\n-?\d{4}\b|\b\d{3}-?\n\d{2}-\d{4}\b|\b\d{3}-\d{2}-\n\d{4}\b", "US social security number broken across a line"),
-    R("uk_nino", "GOV_ID", r"\b(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z](?:[ \n]?\d){6}[ \n]?[A-D]\b", "UK National Insurance number pattern"),
-    R("phone_spaced", "CONTACT", r"(?<![\w.,])\d(?: \d){9,11}(?!\w)(?![.,]\d)(?! \d)", "phone number typed digit by digit (2 4 5 9 3 0 1 8 4 3)"),
+    # NI-shaped codes are common (order refs, bay and lot codes), so a table cell or an NI cue must come first.
+    R("uk_nino", "GOV_ID", r"(?:\|[ \t]{1,4}|\b(?:NI|NINO|N\.I\.|National Insurance)[ \t]{0,2}(?:(?:number|no\.?|#)[ \t]{0,2})?[:#(]?[ \t]{0,2})"
+      r"(\b(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z](?:[ \n]?\d){6}[ \n]?[A-D]\b)", "UK National Insurance number in a table cell or after an NI cue"),
+    # Spaced digit runs are also scores, counts and 0/1 rows, so a phone cue must come first.
+    R("phone_spaced", "CONTACT", r"(?:\b(?:cell|mobile|phone|tel|call(?: me)?|callback|call back|voicemail|dial|ring|text|whatsapp|reach me|contact|number|no\.?)\b[^\n\d]{0,20}|\bon )"
+      r"(\d(?: \d){9,11})(?!\w)(?![.,]\d)(?! \d)", "phone number typed digit by digit after a phone cue"),
     R("chat_handle", "NAME", r"(?<![\w:])\d{1,2}:\d{2}(?::\d{2})?\s(?!(?:am|pm)\b)([a-z][a-z0-9_-]{1,30}(?:\.[a-z0-9_-]{1,30}){0,2})(?=: )", "chat user name after a message timestamp"),
     R("action_owner", "NAME", rf"\n[ \t]{{0,8}}(?:[-*\u2022][ \t]{{1,3}})?((?:[A-Z]\.){{2,3}}|[A-Z]{{2,3}})(?=:\s(?:{ACTION_VERBS})\b)", "initials of an action-item owner in meeting notes"),
     R("signoff_name", "NAME", r"\n(?:> ?){0,4}((?:[A-Z]\.){1,3}[A-Z]?|[A-Z]{2,3}|[A-Z][a-z]{1,15})\n(?:> ?){0,4}(?:\n(?:> ?){0,4})?(?:Sent from my |From: |On [A-Z][a-z]{2} )", "sign-off name or initials above 'Sent from my ...' or a quoted reply header"),
