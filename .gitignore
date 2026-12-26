@@ -241,3 +241,7 @@ bench/out/report_baseline.json
 bench/out/report_a1.*
 apps/api/*.db
 apps/web/test-results/
+bench/out/preds/
+
+# autotune: generated documents, model caches, reports and history stay on the machine that ran them
+bench/out/tune/

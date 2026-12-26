@@ -1,0 +1,4093 @@
+[
+ {
+  "case": 1,
+  "name": "Minified log",
+  "n_redact": 6,
+  "n_keep": 2,
+  "presidio": {
+   "missed": [
+    "dsorensen92",
+    "9f8a7c6b5d4e3f2a1b0c",
+    "1881",
+    "Tr0ub4dor&3"
+   ],
+   "over": [],
+   "spans": [
+    [
+     43,
+     74,
+     "EMAIL_ADDRESS",
+     "email=dana.sorensen@example.com"
+    ],
+    [
+     78,
+     90,
+     "IP_ADDRESS",
+     "203.0.113.42"
+    ],
+    [
+     0,
+     20,
+     "DATE_TIME",
+     "2026-03-14T09:22:51Z"
+    ],
+    [
+     49,
+     56,
+     "URL",
+     "dana.so"
+    ],
+    [
+     63,
+     74,
+     "URL",
+     "example.com"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "INFO",
+    "Mozilla/5.0"
+   ],
+   "spans": [
+    [
+     0,
+     20,
+     "DATE",
+     "2026-03-14T09:22:51Z"
+    ],
+    [
+     21,
+     25,
+     "SECRET",
+     "INFO"
+    ],
+    [
+     31,
+     42,
+     "NAME",
+     "dsorensen92"
+    ],
+    [
+     49,
+     74,
+     "CONTACT",
+     "dana.sorensen@example.com"
+    ],
+    [
+     78,
+     90,
+     "NETWORK",
+     "203.0.113.42"
+    ],
+    [
+     91,
+     95,
+     "SECRET",
+     "sess"
+    ],
+    [
+     96,
+     119,
+     "SECRET",
+     "9f8a7c6b5d4e3f2a1b0c ua"
+    ],
+    [
+     121,
+     132,
+     "SECRET",
+     "Mozilla/5.0"
+    ],
+    [
+     134,
+     144,
+     "SECRET",
+     "card_last4"
+    ],
+    [
+     145,
+     153,
+     "SECRET",
+     "1881 msg"
+    ],
+    [
+     155,
+     169,
+     "SECRET",
+     "password reset"
+    ],
+    [
+     181,
+     200,
+     "SECRET",
+     "temp_pw=Tr0ub4dor&3"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "INFO",
+    "Mozilla/5.0"
+   ],
+   "spans": [
+    [
+     0,
+     20,
+     "DATE",
+     "2026-03-14T09:22:51Z"
+    ],
+    [
+     21,
+     25,
+     "SECRET",
+     "INFO"
+    ],
+    [
+     31,
+     42,
+     "NAME",
+     "dsorensen92"
+    ],
+    [
+     49,
+     74,
+     "CONTACT",
+     "dana.sorensen@example.com"
+    ],
+    [
+     78,
+     90,
+     "NETWORK",
+     "203.0.113.42"
+    ],
+    [
+     91,
+     95,
+     "SECRET",
+     "sess"
+    ],
+    [
+     96,
+     119,
+     "SECRET",
+     "9f8a7c6b5d4e3f2a1b0c ua"
+    ],
+    [
+     121,
+     132,
+     "SECRET",
+     "Mozilla/5.0"
+    ],
+    [
+     134,
+     144,
+     "SECRET",
+     "card_last4"
+    ],
+    [
+     145,
+     153,
+     "SECRET",
+     "1881 msg"
+    ],
+    [
+     155,
+     169,
+     "SECRET",
+     "password reset"
+    ],
+    [
+     181,
+     200,
+     "SECRET",
+     "temp_pw=Tr0ub4dor&3"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 2,
+  "name": "SWIFT message",
+  "n_redact": 6,
+  "n_keep": 3,
+  "presidio": {
+   "missed": [
+    "HALVORSEN MARITIME LTD",
+    "INGRID BAKKE",
+    "KONIGSALLEE 27, 40212 DUSSELDORF"
+   ],
+   "over": [],
+   "spans": [
+    [
+     46,
+     68,
+     "IBAN_CODE",
+     "GB82WEST12345698765432"
+    ],
+    [
+     133,
+     155,
+     "IBAN_CODE",
+     "DE89370400440532013000"
+    ],
+    [
+     95,
+     108,
+     "LOCATION",
+     "QUAYSIDE ROAD"
+    ],
+    [
+     110,
+     118,
+     "LOCATION",
+     "ABERDEEN"
+    ],
+    [
+     191,
+     201,
+     "LOCATION",
+     "DUSSELDORF"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "REF20260314A",
+    "INVOICE 4471",
+    "CREW WAGES"
+   ],
+   "spans": [
+    [
+     1,
+     3,
+     "SECRET",
+     "20"
+    ],
+    [
+     4,
+     16,
+     "FIN_ID",
+     "REF20260314A"
+    ],
+    [
+     18,
+     20,
+     "SECRET",
+     "32"
+    ],
+    [
+     20,
+     21,
+     "FIN_ID",
+     "A"
+    ],
+    [
+     22,
+     36,
+     "FIN_ID",
+     "260314USD48250"
+    ],
+    [
+     41,
+     44,
+     "ADDRESS",
+     "50K"
+    ],
+    [
+     46,
+     68,
+     "FIN_ID",
+     "GB82WEST12345698765432"
+    ],
+    [
+     69,
+     91,
+     "NAME",
+     "HALVORSEN MARITIME LTD"
+    ],
+    [
+     92,
+     127,
+     "ADDRESS",
+     "14 QUAYSIDE ROAD, ABERDEEN AB11 5PL"
+    ],
+    [
+     129,
+     131,
+     "ADDRESS",
+     "59"
+    ],
+    [
+     133,
+     155,
+     "FIN_ID",
+     "DE89370400440532013000"
+    ],
+    [
+     156,
+     201,
+     "ADDRESS",
+     "INGRID BAKKE\nKONIGSALLEE 27, 40212 DUSSELDORF"
+    ],
+    [
+     203,
+     205,
+     "ADDRESS",
+     "70"
+    ],
+    [
+     206,
+     218,
+     "ADDRESS",
+     "INVOICE 4471"
+    ],
+    [
+     219,
+     223,
+     "SECRET",
+     "CREW"
+    ],
+    [
+     224,
+     229,
+     "NAME",
+     "WAGES"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "REF20260314A",
+    "INVOICE 4471",
+    "CREW WAGES"
+   ],
+   "spans": [
+    [
+     1,
+     3,
+     "SECRET",
+     "20"
+    ],
+    [
+     4,
+     16,
+     "FIN_ID",
+     "REF20260314A"
+    ],
+    [
+     18,
+     36,
+     "FIN_ID",
+     "32A:260314USD48250"
+    ],
+    [
+     37,
+     44,
+     "SECRET",
+     "00\n:50K"
+    ],
+    [
+     46,
+     68,
+     "FIN_ID",
+     "GB82WEST12345698765432"
+    ],
+    [
+     69,
+     91,
+     "NAME",
+     "HALVORSEN MARITIME LTD"
+    ],
+    [
+     92,
+     131,
+     "ADDRESS",
+     "14 QUAYSIDE ROAD, ABERDEEN AB11 5PL\n:59"
+    ],
+    [
+     133,
+     155,
+     "FIN_ID",
+     "DE89370400440532013000"
+    ],
+    [
+     156,
+     205,
+     "ADDRESS",
+     "INGRID BAKKE\nKONIGSALLEE 27, 40212 DUSSELDORF\n:70"
+    ],
+    [
+     206,
+     218,
+     "ADDRESS",
+     "INVOICE 4471"
+    ],
+    [
+     219,
+     223,
+     "SECRET",
+     "CREW"
+    ],
+    [
+     224,
+     229,
+     "NAME",
+     "WAGES"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 3,
+  "name": "Broken IBAN",
+  "n_redact": 3,
+  "n_keep": 1,
+  "presidio": {
+   "missed": [
+    "fr14 2004 1010 0505\n0001 3m02 606"
+   ],
+   "over": [],
+   "spans": [
+    [
+     57,
+     61,
+     "DATE_TIME",
+     "0001"
+    ],
+    [
+     117,
+     123,
+     "PERSON",
+     "Élodie"
+    ],
+    [
+     134,
+     159,
+     "PERSON",
+     "Margaux Delacroix-Ferrand"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [],
+   "spans": [
+    [
+     37,
+     70,
+     "FIN_ID",
+     "fr14 2004 1010 0505\n0001 3m02 606"
+    ],
+    [
+     72,
+     87,
+     "ORG",
+     "Crédit Agricole"
+    ],
+    [
+     110,
+     123,
+     "NAME",
+     "sister Élodie"
+    ],
+    [
+     134,
+     159,
+     "NAME",
+     "Margaux Delacroix-Ferrand"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [],
+   "spans": [
+    [
+     37,
+     70,
+     "FIN_ID",
+     "fr14 2004 1010 0505\n0001 3m02 606"
+    ],
+    [
+     72,
+     87,
+     "ORG",
+     "Crédit Agricole"
+    ],
+    [
+     110,
+     123,
+     "NAME",
+     "sister Élodie"
+    ],
+    [
+     134,
+     159,
+     "NAME",
+     "Margaux Delacroix-Ferrand"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 4,
+  "name": "Clinical note",
+  "n_redact": 11,
+  "n_keep": 2,
+  "presidio": {
+   "missed": [
+    "91 y/o",
+    "type 2 diabetes",
+    "stage 3 CKD",
+    "metformin",
+    "AB-"
+   ],
+   "over": [
+    "3 weeks"
+   ],
+   "spans": [
+    [
+     4,
+     23,
+     "PERSON",
+     "Harold Q. Whitcombe"
+    ],
+    [
+     72,
+     83,
+     "PERSON",
+     "Anaya Oduya"
+    ],
+    [
+     207,
+     212,
+     "PERSON",
+     "Oduya"
+    ],
+    [
+     216,
+     223,
+     "DATE_TIME",
+     "3 weeks"
+    ],
+    [
+     54,
+     64,
+     "DATE_TIME",
+     "02/11/2026"
+    ],
+    [
+     89,
+     99,
+     "PHONE_NUMBER",
+     "1234567893"
+    ],
+    [
+     39,
+     47,
+     "US_BANK_NUMBER",
+     "00483920"
+    ],
+    [
+     89,
+     99,
+     "US_BANK_NUMBER",
+     "1234567893"
+    ],
+    [
+     39,
+     47,
+     "US_DRIVER_LICENSE",
+     "00483920"
+    ],
+    [
+     89,
+     99,
+     "US_DRIVER_LICENSE",
+     "1234567893"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [
+    "stage 3 CKD"
+   ],
+   "over": [
+    "500 mg BID",
+    "3 weeks"
+   ],
+   "spans": [
+    [
+     4,
+     23,
+     "NAME",
+     "Harold Q. Whitcombe"
+    ],
+    [
+     25,
+     33,
+     "DEMOGRAPHIC",
+     "91 y/o M"
+    ],
+    [
+     35,
+     38,
+     "FIN_ID",
+     "MRN"
+    ],
+    [
+     39,
+     47,
+     "GOV_ID",
+     "00483920"
+    ],
+    [
+     54,
+     64,
+     "DATE",
+     "02/11/2026"
+    ],
+    [
+     68,
+     83,
+     "NAME",
+     "Dr. Anaya Oduya"
+    ],
+    [
+     85,
+     88,
+     "FIN_ID",
+     "NPI"
+    ],
+    [
+     89,
+     99,
+     "GOV_ID",
+     "1234567893"
+    ],
+    [
+     102,
+     104,
+     "DEMOGRAPHIC",
+     "Hx"
+    ],
+    [
+     113,
+     123,
+     "DEMOGRAPHIC",
+     "2 diabetes"
+    ],
+    [
+     134,
+     139,
+     "DEMOGRAPHIC",
+     "3 CKD"
+    ],
+    [
+     149,
+     158,
+     "DEMOGRAPHIC",
+     "metformin"
+    ],
+    [
+     159,
+     162,
+     "ADDRESS",
+     "500"
+    ],
+    [
+     163,
+     169,
+     "DEMOGRAPHIC",
+     "mg BID"
+    ],
+    [
+     182,
+     185,
+     "HEALTH",
+     "AB-"
+    ],
+    [
+     203,
+     212,
+     "NAME",
+     "Dr. Oduya"
+    ],
+    [
+     216,
+     223,
+     "DATE",
+     "3 weeks"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [
+    "stage 3 CKD"
+   ],
+   "over": [
+    "500 mg BID",
+    "3 weeks"
+   ],
+   "spans": [
+    [
+     0,
+     2,
+     "DEMOGRAPHIC",
+     "Pt"
+    ],
+    [
+     4,
+     23,
+     "NAME",
+     "Harold Q. Whitcombe"
+    ],
+    [
+     25,
+     33,
+     "DEMOGRAPHIC",
+     "91 y/o M"
+    ],
+    [
+     35,
+     38,
+     "FIN_ID",
+     "MRN"
+    ],
+    [
+     39,
+     47,
+     "GOV_ID",
+     "00483920"
+    ],
+    [
+     54,
+     64,
+     "DATE",
+     "02/11/2026"
+    ],
+    [
+     68,
+     83,
+     "NAME",
+     "Dr. Anaya Oduya"
+    ],
+    [
+     85,
+     88,
+     "FIN_ID",
+     "NPI"
+    ],
+    [
+     89,
+     99,
+     "GOV_ID",
+     "1234567893"
+    ],
+    [
+     102,
+     104,
+     "DEMOGRAPHIC",
+     "Hx"
+    ],
+    [
+     108,
+     123,
+     "DEMOGRAPHIC",
+     "type 2 diabetes"
+    ],
+    [
+     134,
+     139,
+     "DEMOGRAPHIC",
+     "3 CKD"
+    ],
+    [
+     149,
+     158,
+     "DEMOGRAPHIC",
+     "metformin"
+    ],
+    [
+     159,
+     162,
+     "ADDRESS",
+     "500"
+    ],
+    [
+     163,
+     169,
+     "DEMOGRAPHIC",
+     "mg BID"
+    ],
+    [
+     182,
+     185,
+     "HEALTH",
+     "AB-"
+    ],
+    [
+     203,
+     212,
+     "NAME",
+     "Dr. Oduya"
+    ],
+    [
+     216,
+     223,
+     "DATE",
+     "3 weeks"
+    ]
+   ]
+  },
+  "standard_medical": {
+   "missed": [],
+   "over": [
+    "500 mg BID",
+    "3 weeks"
+   ],
+   "spans": [
+    [
+     4,
+     23,
+     "NAME",
+     "Harold Q. Whitcombe"
+    ],
+    [
+     25,
+     33,
+     "DEMOGRAPHIC",
+     "91 y/o M"
+    ],
+    [
+     35,
+     38,
+     "FIN_ID",
+     "MRN"
+    ],
+    [
+     39,
+     47,
+     "GOV_ID",
+     "00483920"
+    ],
+    [
+     54,
+     64,
+     "DATE",
+     "02/11/2026"
+    ],
+    [
+     68,
+     83,
+     "NAME",
+     "Dr. Anaya Oduya"
+    ],
+    [
+     85,
+     88,
+     "FIN_ID",
+     "NPI"
+    ],
+    [
+     89,
+     99,
+     "GOV_ID",
+     "1234567893"
+    ],
+    [
+     102,
+     104,
+     "DEMOGRAPHIC",
+     "Hx"
+    ],
+    [
+     108,
+     123,
+     "HEALTH",
+     "type 2 diabetes"
+    ],
+    [
+     128,
+     139,
+     "HEALTH",
+     "stage 3 CKD"
+    ],
+    [
+     149,
+     169,
+     "HEALTH",
+     "metformin 500 mg BID"
+    ],
+    [
+     171,
+     185,
+     "HEALTH",
+     "Blood type AB-"
+    ],
+    [
+     203,
+     212,
+     "NAME",
+     "Dr. Oduya"
+    ],
+    [
+     216,
+     223,
+     "DATE",
+     "3 weeks"
+    ]
+   ]
+  },
+  "thorough_medical": {
+   "missed": [],
+   "over": [
+    "500 mg BID",
+    "3 weeks"
+   ],
+   "spans": [
+    [
+     4,
+     23,
+     "NAME",
+     "Harold Q. Whitcombe"
+    ],
+    [
+     25,
+     33,
+     "DEMOGRAPHIC",
+     "91 y/o M"
+    ],
+    [
+     35,
+     38,
+     "FIN_ID",
+     "MRN"
+    ],
+    [
+     39,
+     47,
+     "GOV_ID",
+     "00483920"
+    ],
+    [
+     54,
+     64,
+     "DATE",
+     "02/11/2026"
+    ],
+    [
+     68,
+     83,
+     "NAME",
+     "Dr. Anaya Oduya"
+    ],
+    [
+     85,
+     88,
+     "FIN_ID",
+     "NPI"
+    ],
+    [
+     89,
+     99,
+     "GOV_ID",
+     "1234567893"
+    ],
+    [
+     102,
+     104,
+     "DEMOGRAPHIC",
+     "Hx"
+    ],
+    [
+     108,
+     123,
+     "HEALTH",
+     "type 2 diabetes"
+    ],
+    [
+     128,
+     139,
+     "HEALTH",
+     "stage 3 CKD"
+    ],
+    [
+     149,
+     169,
+     "HEALTH",
+     "metformin 500 mg BID"
+    ],
+    [
+     182,
+     185,
+     "HEALTH",
+     "AB-"
+    ],
+    [
+     203,
+     212,
+     "NAME",
+     "Dr. Oduya"
+    ],
+    [
+     216,
+     223,
+     "DATE",
+     "3 weeks"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 5,
+  "name": "Names = words",
+  "n_redact": 5,
+  "n_keep": 4,
+  "presidio": {
+   "missed": [],
+   "over": [
+    "summer intern"
+   ],
+   "spans": [
+    [
+     0,
+     11,
+     "PERSON",
+     "Will Hunter"
+    ],
+    [
+     16,
+     25,
+     "PERSON",
+     "Rose Bush"
+    ],
+    [
+     39,
+     55,
+     "LOCATION",
+     "Summer Lane Cafe"
+    ],
+    [
+     59,
+     71,
+     "LOCATION",
+     "Grant Street"
+    ],
+    [
+     73,
+     77,
+     "PERSON",
+     "Rose"
+    ],
+    [
+     83,
+     89,
+     "PERSON",
+     "Hunter"
+    ],
+    [
+     109,
+     115,
+     "DATE_TIME",
+     "summer"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "summer intern",
+    "Bear"
+   ],
+   "spans": [
+    [
+     0,
+     25,
+     "NAME",
+     "Will Hunter and Rose Bush"
+    ],
+    [
+     39,
+     55,
+     "ORG",
+     "Summer Lane Cafe"
+    ],
+    [
+     59,
+     71,
+     "ADDRESS",
+     "Grant Street"
+    ],
+    [
+     73,
+     77,
+     "NAME",
+     "Rose"
+    ],
+    [
+     83,
+     89,
+     "NAME",
+     "Hunter"
+    ],
+    [
+     92,
+     95,
+     "DEMOGRAPHIC",
+     "dog"
+    ],
+    [
+     97,
+     101,
+     "NAME",
+     "Bear"
+    ],
+    [
+     109,
+     122,
+     "DEMOGRAPHIC",
+     "summer intern"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "summer intern",
+    "Bear"
+   ],
+   "spans": [
+    [
+     0,
+     25,
+     "NAME",
+     "Will Hunter and Rose Bush"
+    ],
+    [
+     39,
+     55,
+     "ORG",
+     "Summer Lane Cafe"
+    ],
+    [
+     59,
+     71,
+     "ADDRESS",
+     "Grant Street"
+    ],
+    [
+     73,
+     77,
+     "NAME",
+     "Rose"
+    ],
+    [
+     83,
+     89,
+     "NAME",
+     "Hunter"
+    ],
+    [
+     92,
+     95,
+     "DEMOGRAPHIC",
+     "dog"
+    ],
+    [
+     97,
+     101,
+     "NAME",
+     "Bear"
+    ],
+    [
+     109,
+     122,
+     "DEMOGRAPHIC",
+     "summer intern"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 6,
+  "name": "Name variants",
+  "n_redact": 7,
+  "n_keep": 2,
+  "presidio": {
+   "missed": [
+    "MARGARET O'DONNELL-PRICE",
+    "M.O.P.",
+    "@maggie_op"
+   ],
+   "over": [],
+   "spans": [
+    [
+     118,
+     140,
+     "EMAIL_ADDRESS",
+     "mopdonnell@example.org"
+    ],
+    [
+     0,
+     8,
+     "PERSON",
+     "MARGARET"
+    ],
+    [
+     43,
+     63,
+     "PERSON",
+     "Ms O'Donnell-Price's"
+    ],
+    [
+     90,
+     100,
+     "PERSON",
+     "Initialled"
+    ],
+    [
+     168,
+     176,
+     "PERSON",
+     "Margaret"
+    ],
+    [
+     195,
+     206,
+     "DATE_TIME",
+     "1 June 2026"
+    ],
+    [
+     129,
+     140,
+     "URL",
+     "example.org"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "her brother"
+   ],
+   "spans": [
+    [
+     0,
+     24,
+     "NAME",
+     "MARGARET O'DONNELL-PRICE"
+    ],
+    [
+     43,
+     61,
+     "NAME",
+     "Ms O'Donnell-Price"
+    ],
+    [
+     81,
+     88,
+     "DEMOGRAPHIC",
+     "brother"
+    ],
+    [
+     102,
+     108,
+     "DEMOGRAPHIC",
+     "M.O.P."
+    ],
+    [
+     118,
+     140,
+     "CONTACT",
+     "mopdonnell@example.org"
+    ],
+    [
+     144,
+     154,
+     "CONTACT",
+     "@maggie_op"
+    ],
+    [
+     168,
+     176,
+     "NAME",
+     "Margaret"
+    ],
+    [
+     195,
+     206,
+     "DATE",
+     "1 June 2026"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "her brother",
+    "Telegram"
+   ],
+   "spans": [
+    [
+     0,
+     24,
+     "NAME",
+     "MARGARET O'DONNELL-PRICE"
+    ],
+    [
+     43,
+     61,
+     "NAME",
+     "Ms O'Donnell-Price"
+    ],
+    [
+     81,
+     88,
+     "DEMOGRAPHIC",
+     "brother"
+    ],
+    [
+     102,
+     108,
+     "DEMOGRAPHIC",
+     "M.O.P."
+    ],
+    [
+     118,
+     140,
+     "CONTACT",
+     "mopdonnell@example.org"
+    ],
+    [
+     144,
+     154,
+     "CONTACT",
+     "@maggie_op"
+    ],
+    [
+     158,
+     166,
+     "CONTACT",
+     "Telegram"
+    ],
+    [
+     168,
+     176,
+     "NAME",
+     "Margaret"
+    ],
+    [
+     195,
+     206,
+     "DATE",
+     "1 June 2026"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 7,
+  "name": "Nothing personal",
+  "n_redact": 0,
+  "n_keep": 10,
+  "presidio": {
+   "missed": [],
+   "over": [
+    "45 days",
+    "Q3 2025"
+   ],
+   "spans": [
+    [
+     63,
+     70,
+     "DATE_TIME",
+     "45 days"
+    ],
+    [
+     77,
+     107,
+     "DATE_TIME",
+     "the end of each fiscal quarter"
+    ],
+    [
+     119,
+     121,
+     "US_DRIVER_LICENSE",
+     "Q3"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "Administrative Agent",
+    "45 days",
+    "Q3 2025",
+    "Responsible Officer",
+    "Federal Reserve Bank of New York",
+    "Section 9.02",
+    "EIN"
+   ],
+   "spans": [
+    [
+     34,
+     54,
+     "DEMOGRAPHIC",
+     "Administrative Agent"
+    ],
+    [
+     63,
+     70,
+     "DATE",
+     "45 days"
+    ],
+    [
+     93,
+     107,
+     "DATE",
+     "fiscal quarter"
+    ],
+    [
+     120,
+     126,
+     "DATE",
+     "3 2025"
+    ],
+    [
+     165,
+     184,
+     "DEMOGRAPHIC",
+     "Responsible Officer"
+    ],
+    [
+     244,
+     276,
+     "ORG",
+     "Federal Reserve Bank of New York"
+    ],
+    [
+     305,
+     307,
+     "ADDRESS",
+     "02"
+    ],
+    [
+     323,
+     326,
+     "DEMOGRAPHIC",
+     "EIN"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "Administrative Agent",
+    "45 days",
+    "Responsible Officer",
+    "Federal Reserve Bank of New York",
+    "Section 9.02",
+    "EIN"
+   ],
+   "spans": [
+    [
+     34,
+     54,
+     "DEMOGRAPHIC",
+     "Administrative Agent"
+    ],
+    [
+     63,
+     70,
+     "DATE",
+     "45 days"
+    ],
+    [
+     93,
+     107,
+     "DATE",
+     "fiscal quarter"
+    ],
+    [
+     165,
+     184,
+     "DEMOGRAPHIC",
+     "Responsible Officer"
+    ],
+    [
+     244,
+     276,
+     "ORG",
+     "Federal Reserve Bank of New York"
+    ],
+    [
+     295,
+     307,
+     "CONTACT",
+     "Section 9.02"
+    ],
+    [
+     323,
+     326,
+     "DEMOGRAPHIC",
+     "EIN"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 8,
+  "name": "Masked numbers",
+  "n_redact": 5,
+  "n_keep": 2,
+  "presidio": {
+   "missed": [
+    "4242",
+    "xxxxxx7731"
+   ],
+   "over": [],
+   "spans": [
+    [
+     147,
+     164,
+     "CREDIT_CARD",
+     "3782 822463 10005"
+    ],
+    [
+     81,
+     85,
+     "DATE_TIME",
+     "1881"
+    ],
+    [
+     147,
+     164,
+     "DATE_TIME",
+     "3782 822463 10005"
+    ],
+    [
+     122,
+     131,
+     "PHONE_NUMBER",
+     "074000049"
+    ],
+    [
+     122,
+     131,
+     "US_BANK_NUMBER",
+     "074000049"
+    ],
+    [
+     122,
+     131,
+     "US_PASSPORT",
+     "074000049"
+    ],
+    [
+     122,
+     131,
+     "US_DRIVER_LICENSE",
+     "074000049"
+    ],
+    [
+     152,
+     158,
+     "US_DRIVER_LICENSE",
+     "822463"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "Amex"
+   ],
+   "spans": [
+    [
+     20,
+     24,
+     "FIN_ID",
+     "4242"
+    ],
+    [
+     66,
+     85,
+     "FIN_ID",
+     "**** **** **** 1881"
+    ],
+    [
+     102,
+     112,
+     "FIN_ID",
+     "xxxxxx7731"
+    ],
+    [
+     122,
+     131,
+     "FIN_ID",
+     "074000049"
+    ],
+    [
+     133,
+     137,
+     "SECRET",
+     "Amex"
+    ],
+    [
+     147,
+     164,
+     "FIN_ID",
+     "3782 822463 10005"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "Visa",
+    "Amex"
+   ],
+   "spans": [
+    [
+     5,
+     9,
+     "NAME",
+     "Visa"
+    ],
+    [
+     20,
+     24,
+     "FIN_ID",
+     "4242"
+    ],
+    [
+     54,
+     65,
+     "SECRET",
+     "backup card"
+    ],
+    [
+     66,
+     85,
+     "FIN_ID",
+     "**** **** **** 1881"
+    ],
+    [
+     102,
+     112,
+     "FIN_ID",
+     "xxxxxx7731"
+    ],
+    [
+     122,
+     131,
+     "FIN_ID",
+     "074000049"
+    ],
+    [
+     133,
+     137,
+     "SECRET",
+     "Amex"
+    ],
+    [
+     147,
+     164,
+     "FIN_ID",
+     "3782 822463 10005"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 9,
+  "name": "Relative dates",
+  "n_redact": 3,
+  "n_keep": 4,
+  "presidio": {
+   "missed": [],
+   "over": [
+    "Yesterday",
+    "FY2024",
+    "every Monday",
+    "next week"
+   ],
+   "spans": [
+    [
+     0,
+     9,
+     "DATE_TIME",
+     "Yesterday"
+    ],
+    [
+     23,
+     29,
+     "PERSON",
+     "Tomasz"
+    ],
+    [
+     47,
+     71,
+     "DATE_TIME",
+     "the fourth of July, 1976"
+    ],
+    [
+     104,
+     112,
+     "NRP",
+     "European"
+    ],
+    [
+     124,
+     131,
+     "DATE_TIME",
+     "3 April"
+    ],
+    [
+     175,
+     181,
+     "DATE_TIME",
+     "Monday"
+    ],
+    [
+     202,
+     213,
+     "DATE_TIME",
+     "7 next week"
+    ],
+    [
+     96,
+     102,
+     "DATE_TIME",
+     "3/4/21"
+    ],
+    [
+     151,
+     157,
+     "US_DRIVER_LICENSE",
+     "FY2024"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "every Monday",
+    "next week"
+   ],
+   "spans": [
+    [
+     23,
+     29,
+     "NAME",
+     "Tomasz"
+    ],
+    [
+     51,
+     71,
+     "DATE",
+     "fourth of July, 1976"
+    ],
+    [
+     96,
+     102,
+     "DATE",
+     "3/4/21"
+    ],
+    [
+     104,
+     112,
+     "ADDRESS",
+     "European"
+    ],
+    [
+     124,
+     131,
+     "DATE",
+     "3 April"
+    ],
+    [
+     175,
+     181,
+     "DATE",
+     "Monday"
+    ],
+    [
+     187,
+     195,
+     "DEMOGRAPHIC",
+     "daughter"
+    ],
+    [
+     202,
+     203,
+     "DEMOGRAPHIC",
+     "7"
+    ],
+    [
+     204,
+     213,
+     "DATE",
+     "next week"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "Yesterday",
+    "every Monday",
+    "next week"
+   ],
+   "spans": [
+    [
+     0,
+     9,
+     "DATE",
+     "Yesterday"
+    ],
+    [
+     23,
+     29,
+     "NAME",
+     "Tomasz"
+    ],
+    [
+     51,
+     71,
+     "DATE",
+     "fourth of July, 1976"
+    ],
+    [
+     96,
+     102,
+     "DATE",
+     "3/4/21"
+    ],
+    [
+     104,
+     112,
+     "ADDRESS",
+     "European"
+    ],
+    [
+     124,
+     131,
+     "DATE",
+     "3 April"
+    ],
+    [
+     175,
+     181,
+     "DATE",
+     "Monday"
+    ],
+    [
+     187,
+     195,
+     "DEMOGRAPHIC",
+     "daughter"
+    ],
+    [
+     202,
+     203,
+     "DEMOGRAPHIC",
+     "7"
+    ],
+    [
+     204,
+     213,
+     "DATE",
+     "next week"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 10,
+  "name": "Spelled-out numbers",
+  "n_redact": 4,
+  "n_keep": 2,
+  "presidio": {
+   "missed": [
+    "five one two, three eight, six six zero four",
+    "five five five, two oh one, eight eight four seven"
+   ],
+   "over": [],
+   "spans": [
+    [
+     80,
+     94,
+     "DATE_TIME",
+     "five five five"
+    ],
+    [
+     142,
+     160,
+     "PERSON",
+     "Desmond Achterberg"
+    ],
+    [
+     172,
+     182,
+     "PERSON",
+     "Achterberg"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "Two Ts"
+   ],
+   "spans": [
+    [
+     9,
+     15,
+     "DEMOGRAPHIC",
+     "social"
+    ],
+    [
+     19,
+     31,
+     "CONTACT",
+     "five one two"
+    ],
+    [
+     33,
+     44,
+     "CONTACT",
+     "three eight"
+    ],
+    [
+     46,
+     58,
+     "CONTACT",
+     "six six zero"
+    ],
+    [
+     59,
+     63,
+     "FIN_ID",
+     "four"
+    ],
+    [
+     72,
+     76,
+     "DEMOGRAPHIC",
+     "cell"
+    ],
+    [
+     80,
+     94,
+     "CONTACT",
+     "five five five"
+    ],
+    [
+     96,
+     106,
+     "SECRET",
+     "two oh one"
+    ],
+    [
+     108,
+     124,
+     "CONTACT",
+     "eight eight four"
+    ],
+    [
+     125,
+     130,
+     "FIN_ID",
+     "seven"
+    ],
+    [
+     142,
+     160,
+     "NAME",
+     "Desmond Achterberg"
+    ],
+    [
+     162,
+     168,
+     "DEMOGRAPHIC",
+     "Two Ts"
+    ],
+    [
+     172,
+     182,
+     "ADDRESS",
+     "Achterberg"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "Two Ts"
+   ],
+   "spans": [
+    [
+     9,
+     15,
+     "DEMOGRAPHIC",
+     "social"
+    ],
+    [
+     19,
+     31,
+     "CONTACT",
+     "five one two"
+    ],
+    [
+     33,
+     44,
+     "CONTACT",
+     "three eight"
+    ],
+    [
+     46,
+     58,
+     "CONTACT",
+     "six six zero"
+    ],
+    [
+     59,
+     63,
+     "FIN_ID",
+     "four"
+    ],
+    [
+     72,
+     76,
+     "DEMOGRAPHIC",
+     "cell"
+    ],
+    [
+     80,
+     94,
+     "CONTACT",
+     "five five five"
+    ],
+    [
+     96,
+     106,
+     "SECRET",
+     "two oh one"
+    ],
+    [
+     108,
+     124,
+     "CONTACT",
+     "eight eight four"
+    ],
+    [
+     125,
+     130,
+     "FIN_ID",
+     "seven"
+    ],
+    [
+     132,
+     139,
+     "NAME",
+     "My name"
+    ],
+    [
+     142,
+     160,
+     "NAME",
+     "Desmond Achterberg"
+    ],
+    [
+     162,
+     168,
+     "DEMOGRAPHIC",
+     "Two Ts"
+    ],
+    [
+     172,
+     182,
+     "ADDRESS",
+     "Achterberg"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 11,
+  "name": "Config secrets",
+  "n_redact": 6,
+  "n_keep": 4,
+  "presidio": {
+   "missed": [
+    "tok_9fQ2xLm8RzP4wK7vN3bT6yH1cJ5dG0sA",
+    "admin",
+    "AAAAC3NzaC1lZDI1NTE5AAAAIHk3m9Qz2XvB7nL4pR8sT1wY6cF0dJ",
+    "jlo@laptop-jlo"
+   ],
+   "over": [],
+   "spans": [
+    [
+     80,
+     113,
+     "EMAIL_ADDRESS",
+     "tyPus-77@db.internal.acme-corp.io"
+    ],
+    [
+     89,
+     113,
+     "URL",
+     "db.internal.acme-corp.io"
+    ],
+    [
+     131,
+     138,
+     "US_DRIVER_LICENSE",
+     "ed25519"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "5432",
+    "payroll",
+    "API_TOKEN",
+    "DATABASE_URL"
+   ],
+   "spans": [
+    [
+     0,
+     59,
+     "SECRET",
+     "API_TOKEN=tok_9fQ2xLm8RzP4wK7vN3bT6yH1cJ5dG0sA\nDATABASE_URL"
+    ],
+    [
+     60,
+     68,
+     "SECRET",
+     "postgres"
+    ],
+    [
+     71,
+     76,
+     "SECRET",
+     "admin"
+    ],
+    [
+     77,
+     119,
+     "CONTACT",
+     "Pl@tyPus-77@db.internal.acme-corp.io:5432/"
+    ],
+    [
+     119,
+     126,
+     "CONTACT",
+     "payroll"
+    ],
+    [
+     127,
+     208,
+     "SECRET",
+     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHk3m9Qz2XvB7nL4pR8sT1wY6cF0dJ jlo@laptop-jlo"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "5432",
+    "payroll",
+    "API_TOKEN",
+    "DATABASE_URL"
+   ],
+   "spans": [
+    [
+     0,
+     59,
+     "SECRET",
+     "API_TOKEN=tok_9fQ2xLm8RzP4wK7vN3bT6yH1cJ5dG0sA\nDATABASE_URL"
+    ],
+    [
+     60,
+     68,
+     "SECRET",
+     "postgres"
+    ],
+    [
+     71,
+     76,
+     "SECRET",
+     "admin"
+    ],
+    [
+     77,
+     119,
+     "CONTACT",
+     "Pl@tyPus-77@db.internal.acme-corp.io:5432/"
+    ],
+    [
+     119,
+     126,
+     "CONTACT",
+     "payroll"
+    ],
+    [
+     127,
+     208,
+     "SECRET",
+     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHk3m9Qz2XvB7nL4pR8sT1wY6cF0dJ jlo@laptop-jlo"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 12,
+  "name": "UK identifiers",
+  "n_redact": 6,
+  "n_keep": 2,
+  "presidio": {
+   "missed": [
+    "QQ 12 34 56 C"
+   ],
+   "over": [],
+   "spans": [
+    [
+     44,
+     56,
+     "UK_NHS",
+     "943 476 5919"
+    ],
+    [
+     8,
+     31,
+     "PERSON",
+     "Aoife Brennan-Kowalczyk"
+    ],
+    [
+     48,
+     56,
+     "DATE_TIME",
+     "476 5919"
+    ],
+    [
+     83,
+     88,
+     "DATE_TIME",
+     "34 56"
+    ],
+    [
+     113,
+     123,
+     "PERSON",
+     "Kelvin Way"
+    ],
+    [
+     125,
+     139,
+     "PERSON",
+     "Glasgow G3 7TA"
+    ],
+    [
+     149,
+     156,
+     "PERSON",
+     "R. Iyer"
+    ],
+    [
+     168,
+     180,
+     "DATE_TIME",
+     "141 496 0732"
+    ],
+    [
+     44,
+     56,
+     "PHONE_NUMBER",
+     "943 476 5919"
+    ],
+    [
+     164,
+     180,
+     "PHONE_NUMBER",
+     "+44 141 496 0732"
+    ],
+    [
+     133,
+     135,
+     "US_DRIVER_LICENSE",
+     "G3"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "Patient",
+    "GP"
+   ],
+   "spans": [
+    [
+     0,
+     7,
+     "DEMOGRAPHIC",
+     "Patient"
+    ],
+    [
+     8,
+     31,
+     "NAME",
+     "Aoife Brennan-Kowalczyk"
+    ],
+    [
+     33,
+     36,
+     "DEMOGRAPHIC",
+     "NHS"
+    ],
+    [
+     44,
+     56,
+     "GOV_ID",
+     "943 476 5919"
+    ],
+    [
+     58,
+     76,
+     "ORG",
+     "National Insurance"
+    ],
+    [
+     77,
+     90,
+     "ADDRESS",
+     "QQ 12 34 56 C"
+    ],
+    [
+     101,
+     139,
+     "ADDRESS",
+     "Flat 4B, 22 Kelvin Way, Glasgow G3 7TA"
+    ],
+    [
+     141,
+     143,
+     "DEMOGRAPHIC",
+     "GP"
+    ],
+    [
+     145,
+     156,
+     "NAME",
+     "Dr. R. Iyer"
+    ],
+    [
+     164,
+     180,
+     "CONTACT",
+     "+44 141 496 0732"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "Patient",
+    "GP"
+   ],
+   "spans": [
+    [
+     0,
+     7,
+     "DEMOGRAPHIC",
+     "Patient"
+    ],
+    [
+     8,
+     31,
+     "NAME",
+     "Aoife Brennan-Kowalczyk"
+    ],
+    [
+     33,
+     36,
+     "DEMOGRAPHIC",
+     "NHS"
+    ],
+    [
+     44,
+     56,
+     "GOV_ID",
+     "943 476 5919"
+    ],
+    [
+     58,
+     76,
+     "ORG",
+     "National Insurance"
+    ],
+    [
+     77,
+     90,
+     "ADDRESS",
+     "QQ 12 34 56 C"
+    ],
+    [
+     101,
+     139,
+     "ADDRESS",
+     "Flat 4B, 22 Kelvin Way, Glasgow G3 7TA"
+    ],
+    [
+     141,
+     143,
+     "DEMOGRAPHIC",
+     "GP"
+    ],
+    [
+     145,
+     156,
+     "NAME",
+     "Dr. R. Iyer"
+    ],
+    [
+     164,
+     180,
+     "CONTACT",
+     "+44 141 496 0732"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 13,
+  "name": "Signature block",
+  "n_redact": 7,
+  "n_keep": 4,
+  "presidio": {
+   "missed": [
+    "Brightwater Holdings LLC",
+    "1187 Larkspur Ct, Apt 2, Boise, ID 83706"
+   ],
+   "over": [],
+   "spans": [
+    [
+     99,
+     119,
+     "PERSON",
+     "Teodora Vasquez-Lind"
+    ],
+    [
+     126,
+     146,
+     "PERSON",
+     "Teodora Vasquez-Lind"
+    ],
+    [
+     176,
+     186,
+     "DATE_TIME",
+     "January 9,"
+    ],
+    [
+     187,
+     191,
+     "DATE_TIME",
+     "2026"
+    ],
+    [
+     200,
+     226,
+     "PERSON",
+     "Kwame Mensah-Bonsu\nAddress"
+    ],
+    [
+     253,
+     258,
+     "LOCATION",
+     "Boise"
+    ],
+    [
+     287,
+     296,
+     "US_DRIVER_LICENSE",
+     "SB482913C"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "Managing Member",
+    "IN WITNESS WHEREOF"
+   ],
+   "spans": [
+    [
+     0,
+     18,
+     "DATE",
+     "IN WITNESS WHEREOF"
+    ],
+    [
+     66,
+     90,
+     "ORG",
+     "Brightwater Holdings LLC"
+    ],
+    [
+     99,
+     119,
+     "NAME",
+     "Teodora Vasquez-Lind"
+    ],
+    [
+     126,
+     146,
+     "NAME",
+     "Teodora Vasquez-Lind"
+    ],
+    [
+     154,
+     169,
+     "DEMOGRAPHIC",
+     "Managing Member"
+    ],
+    [
+     176,
+     191,
+     "DATE",
+     "January 9, 2026"
+    ],
+    [
+     200,
+     218,
+     "NAME",
+     "Kwame Mensah-Bonsu"
+    ],
+    [
+     228,
+     268,
+     "ADDRESS",
+     "1187 Larkspur Ct, Apt 2, Boise, ID 83706"
+    ],
+    [
+     287,
+     296,
+     "GOV_ID",
+     "SB482913C"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "Managing Member",
+    "IN WITNESS WHEREOF"
+   ],
+   "spans": [
+    [
+     0,
+     18,
+     "DATE",
+     "IN WITNESS WHEREOF"
+    ],
+    [
+     66,
+     90,
+     "ORG",
+     "Brightwater Holdings LLC"
+    ],
+    [
+     99,
+     119,
+     "NAME",
+     "Teodora Vasquez-Lind"
+    ],
+    [
+     126,
+     146,
+     "NAME",
+     "Teodora Vasquez-Lind"
+    ],
+    [
+     154,
+     169,
+     "DEMOGRAPHIC",
+     "Managing Member"
+    ],
+    [
+     176,
+     191,
+     "DATE",
+     "January 9, 2026"
+    ],
+    [
+     200,
+     218,
+     "NAME",
+     "Kwame Mensah-Bonsu"
+    ],
+    [
+     228,
+     268,
+     "ADDRESS",
+     "1187 Larkspur Ct, Apt 2, Boise, ID 83706"
+    ],
+    [
+     287,
+     296,
+     "GOV_ID",
+     "SB482913C"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 14,
+  "name": "No name, still identifying",
+  "n_redact": 8,
+  "n_keep": 1,
+  "presidio": {
+   "missed": [
+    "female",
+    "cardiothoracic surgeon",
+    "St. Agnes Hospital",
+    "MN 4XK-219"
+   ],
+   "over": [],
+   "spans": [
+    [
+     83,
+     89,
+     "LOCATION",
+     "Duluth"
+    ],
+    [
+     91,
+     103,
+     "DATE_TIME",
+     "34 years old"
+    ],
+    [
+     124,
+     131,
+     "LOCATION",
+     "Eritrea"
+    ],
+    [
+     135,
+     139,
+     "DATE_TIME",
+     "2015"
+    ],
+    [
+     160,
+     164,
+     "DATE_TIME",
+     "2019"
+    ],
+    [
+     191,
+     193,
+     "LOCATION",
+     "MN"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "complainant"
+   ],
+   "spans": [
+    [
+     4,
+     15,
+     "DEMOGRAPHIC",
+     "complainant"
+    ],
+    [
+     28,
+     57,
+     "DEMOGRAPHIC",
+     "female cardiothoracic surgeon"
+    ],
+    [
+     61,
+     79,
+     "ORG",
+     "St. Agnes Hospital"
+    ],
+    [
+     83,
+     89,
+     "ADDRESS",
+     "Duluth"
+    ],
+    [
+     91,
+     99,
+     "DEMOGRAPHIC",
+     "34 years"
+    ],
+    [
+     124,
+     131,
+     "ADDRESS",
+     "Eritrea"
+    ],
+    [
+     135,
+     139,
+     "DATE",
+     "2015"
+    ],
+    [
+     153,
+     159,
+     "DEMOGRAPHIC",
+     "yellow"
+    ],
+    [
+     160,
+     171,
+     "ADDRESS",
+     "2019 Subaru"
+    ],
+    [
+     172,
+     179,
+     "DEMOGRAPHIC",
+     "Outback"
+    ],
+    [
+     191,
+     201,
+     "GOV_ID",
+     "MN 4XK-219"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "complainant"
+   ],
+   "spans": [
+    [
+     4,
+     15,
+     "DEMOGRAPHIC",
+     "complainant"
+    ],
+    [
+     28,
+     57,
+     "DEMOGRAPHIC",
+     "female cardiothoracic surgeon"
+    ],
+    [
+     61,
+     79,
+     "ORG",
+     "St. Agnes Hospital"
+    ],
+    [
+     83,
+     89,
+     "ADDRESS",
+     "Duluth"
+    ],
+    [
+     91,
+     99,
+     "DEMOGRAPHIC",
+     "34 years"
+    ],
+    [
+     124,
+     131,
+     "ADDRESS",
+     "Eritrea"
+    ],
+    [
+     135,
+     139,
+     "DATE",
+     "2015"
+    ],
+    [
+     153,
+     159,
+     "DEMOGRAPHIC",
+     "yellow"
+    ],
+    [
+     160,
+     179,
+     "DEMOGRAPHIC",
+     "2019 Subaru Outback"
+    ],
+    [
+     191,
+     201,
+     "GOV_ID",
+     "MN 4XK-219"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 15,
+  "name": "Already redacted",
+  "n_redact": 3,
+  "n_keep": 4,
+  "presidio": {
+   "missed": [],
+   "over": [],
+   "spans": [
+    [
+     29,
+     40,
+     "PERSON",
+     "Priya Raman"
+    ],
+    [
+     42,
+     47,
+     "PERSON",
+     "Priya"
+    ],
+    [
+     88,
+     102,
+     "PHONE_NUMBER",
+     "(555) 013-2288"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [],
+   "spans": [
+    [
+     29,
+     40,
+     "NAME",
+     "Priya Raman"
+    ],
+    [
+     42,
+     47,
+     "NAME",
+     "Priya"
+    ],
+    [
+     88,
+     102,
+     "CONTACT",
+     "(555) 013-2288"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [],
+   "spans": [
+    [
+     29,
+     40,
+     "NAME",
+     "Priya Raman"
+    ],
+    [
+     42,
+     47,
+     "NAME",
+     "Priya"
+    ],
+    [
+     88,
+     102,
+     "CONTACT",
+     "(555) 013-2288"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 16,
+  "name": "CSV rows",
+  "n_redact": 15,
+  "n_keep": 7,
+  "presidio": {
+   "missed": [
+    "Lucía",
+    "Ñúñez",
+    "94110",
+    "Bo",
+    "Li",
+    "10027",
+    "Tran"
+   ],
+   "over": [
+    "0.00"
+   ],
+   "spans": [
+    [
+     70,
+     93,
+     "EMAIL_ADDRESS",
+     "lucia.nunez@example.com"
+    ],
+    [
+     130,
+     145,
+     "EMAIL_ADDRESS",
+     "bli@example.net"
+    ],
+    [
+     187,
+     204,
+     "EMAIL_ADDRESS",
+     "ttmai@example.org"
+    ],
+    [
+     162,
+     209,
+     "LOCATION",
+     "Thi Mai,1979-02-14,60614,ttmai@example.org,0.00"
+    ],
+    [
+     53,
+     63,
+     "DATE_TIME",
+     "1988-11-02"
+    ],
+    [
+     113,
+     123,
+     "DATE_TIME",
+     "2001-07-30"
+    ],
+    [
+     170,
+     180,
+     "DATE_TIME",
+     "1979-02-14"
+    ],
+    [
+     70,
+     78,
+     "URL",
+     "lucia.nu"
+    ],
+    [
+     82,
+     93,
+     "URL",
+     "example.com"
+    ],
+    [
+     134,
+     145,
+     "URL",
+     "example.net"
+    ],
+    [
+     193,
+     204,
+     "URL",
+     "example.org"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "id,first,last,dob,zip,email,balance",
+    "1042",
+    "1043",
+    "1044",
+    "1204.55",
+    "88.00"
+   ],
+   "spans": [
+    [
+     3,
+     8,
+     "DEMOGRAPHIC",
+     "first"
+    ],
+    [
+     9,
+     13,
+     "DEMOGRAPHIC",
+     "last"
+    ],
+    [
+     36,
+     40,
+     "FIN_ID",
+     "1042"
+    ],
+    [
+     41,
+     46,
+     "NAME",
+     "Lucía"
+    ],
+    [
+     47,
+     52,
+     "NAME",
+     "Ñúñez"
+    ],
+    [
+     53,
+     63,
+     "DATE",
+     "1988-11-02"
+    ],
+    [
+     64,
+     69,
+     "ADDRESS",
+     "94110"
+    ],
+    [
+     70,
+     93,
+     "CONTACT",
+     "lucia.nunez@example.com"
+    ],
+    [
+     94,
+     98,
+     "ADDRESS",
+     "1204"
+    ],
+    [
+     98,
+     101,
+     "CONTACT",
+     ".55"
+    ],
+    [
+     102,
+     106,
+     "ADDRESS",
+     "1043"
+    ],
+    [
+     107,
+     109,
+     "NAME",
+     "Bo"
+    ],
+    [
+     110,
+     112,
+     "NAME",
+     "Li"
+    ],
+    [
+     113,
+     123,
+     "DATE",
+     "2001-07-30"
+    ],
+    [
+     124,
+     129,
+     "ADDRESS",
+     "10027"
+    ],
+    [
+     130,
+     145,
+     "CONTACT",
+     "bli@example.net"
+    ],
+    [
+     146,
+     156,
+     "ADDRESS",
+     "88.00\n1044"
+    ],
+    [
+     157,
+     161,
+     "NAME",
+     "Tran"
+    ],
+    [
+     162,
+     169,
+     "NAME",
+     "Thi Mai"
+    ],
+    [
+     170,
+     180,
+     "DATE",
+     "1979-02-14"
+    ],
+    [
+     181,
+     186,
+     "ADDRESS",
+     "60614"
+    ],
+    [
+     187,
+     204,
+     "CONTACT",
+     "ttmai@example.org"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "id,first,last,dob,zip,email,balance",
+    "1042",
+    "1043",
+    "1044",
+    "1204.55",
+    "88.00",
+    "0.00"
+   ],
+   "spans": [
+    [
+     3,
+     8,
+     "DEMOGRAPHIC",
+     "first"
+    ],
+    [
+     9,
+     13,
+     "DEMOGRAPHIC",
+     "last"
+    ],
+    [
+     36,
+     40,
+     "FIN_ID",
+     "1042"
+    ],
+    [
+     41,
+     52,
+     "NAME",
+     "Lucía,Ñúñez"
+    ],
+    [
+     53,
+     63,
+     "DATE",
+     "1988-11-02"
+    ],
+    [
+     64,
+     69,
+     "ADDRESS",
+     "94110"
+    ],
+    [
+     70,
+     93,
+     "CONTACT",
+     "lucia.nunez@example.com"
+    ],
+    [
+     94,
+     98,
+     "ADDRESS",
+     "1204"
+    ],
+    [
+     98,
+     101,
+     "CONTACT",
+     ".55"
+    ],
+    [
+     102,
+     106,
+     "ADDRESS",
+     "1043"
+    ],
+    [
+     107,
+     109,
+     "NAME",
+     "Bo"
+    ],
+    [
+     110,
+     112,
+     "NAME",
+     "Li"
+    ],
+    [
+     113,
+     123,
+     "DATE",
+     "2001-07-30"
+    ],
+    [
+     124,
+     129,
+     "ADDRESS",
+     "10027"
+    ],
+    [
+     130,
+     145,
+     "CONTACT",
+     "bli@example.net"
+    ],
+    [
+     146,
+     156,
+     "ADDRESS",
+     "88.00\n1044"
+    ],
+    [
+     157,
+     161,
+     "NAME",
+     "Tran"
+    ],
+    [
+     162,
+     169,
+     "NAME",
+     "Thi Mai"
+    ],
+    [
+     170,
+     180,
+     "DATE",
+     "1979-02-14"
+    ],
+    [
+     181,
+     186,
+     "ADDRESS",
+     "60614"
+    ],
+    [
+     187,
+     204,
+     "CONTACT",
+     "ttmai@example.org"
+    ],
+    [
+     205,
+     209,
+     "CONTACT",
+     "0.00"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 17,
+  "name": "Ambiguous names",
+  "n_redact": 4,
+  "n_keep": 4,
+  "presidio": {
+   "missed": [
+    "Morgan Stanley Wu",
+    "Georgia Banks"
+   ],
+   "over": [
+    "Sydney Hilton (#2)",
+    "Jordan (#2)",
+    "Georgia (#2)"
+   ],
+   "spans": [
+    [
+     0,
+     13,
+     "LOCATION",
+     "Sydney Hilton"
+    ],
+    [
+     24,
+     41,
+     "LOCATION",
+     "the Sydney Hilton"
+    ],
+    [
+     43,
+     53,
+     "PERSON",
+     "Jordan Lee"
+    ],
+    [
+     62,
+     68,
+     "LOCATION",
+     "Jordan"
+    ],
+    [
+     140,
+     147,
+     "LOCATION",
+     "Georgia"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "Sydney Hilton (#2)",
+    "Jordan (#2)",
+    "Georgia (#2)",
+    "banks"
+   ],
+   "spans": [
+    [
+     0,
+     13,
+     "NAME",
+     "Sydney Hilton"
+    ],
+    [
+     28,
+     41,
+     "ORG",
+     "Sydney Hilton"
+    ],
+    [
+     43,
+     53,
+     "NAME",
+     "Jordan Lee"
+    ],
+    [
+     62,
+     68,
+     "ADDRESS",
+     "Jordan"
+    ],
+    [
+     70,
+     87,
+     "ORG",
+     "Morgan Stanley Wu"
+    ],
+    [
+     97,
+     111,
+     "ORG",
+     "Morgan Stanley"
+    ],
+    [
+     117,
+     136,
+     "ORG",
+     "Georgia Banks banks"
+    ],
+    [
+     140,
+     147,
+     "ADDRESS",
+     "Georgia"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "Sydney Hilton (#2)",
+    "Jordan (#2)",
+    "Georgia (#2)",
+    "banks"
+   ],
+   "spans": [
+    [
+     0,
+     13,
+     "NAME",
+     "Sydney Hilton"
+    ],
+    [
+     28,
+     41,
+     "ORG",
+     "Sydney Hilton"
+    ],
+    [
+     43,
+     53,
+     "NAME",
+     "Jordan Lee"
+    ],
+    [
+     62,
+     68,
+     "ADDRESS",
+     "Jordan"
+    ],
+    [
+     70,
+     87,
+     "ORG",
+     "Morgan Stanley Wu"
+    ],
+    [
+     97,
+     111,
+     "ORG",
+     "Morgan Stanley"
+    ],
+    [
+     117,
+     136,
+     "ORG",
+     "Georgia Banks banks"
+    ],
+    [
+     140,
+     147,
+     "ADDRESS",
+     "Georgia"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 18,
+  "name": "Disguised values",
+  "n_redact": 5,
+  "n_keep": 1,
+  "presidio": {
+   "missed": [
+    "7O3",
+    "K4TR1NA V0SS",
+    "kvoss [at] example [dot] com"
+   ],
+   "over": [],
+   "spans": [
+    [
+     11,
+     25,
+     "PERSON",
+     "llll llll llll"
+    ],
+    [
+     102,
+     107,
+     "PERSON",
+     "kvoss"
+    ],
+    [
+     51,
+     56,
+     "DATE_TIME",
+     "09/28"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [
+    "kvoss [at] example [dot] com"
+   ],
+   "over": [
+    "lowercase L for 1"
+   ],
+   "spans": [
+    [
+     6,
+     7,
+     "FIN_ID",
+     "4"
+    ],
+    [
+     7,
+     25,
+     "SECRET",
+     "lll llll llll llll"
+    ],
+    [
+     37,
+     38,
+     "SECRET",
+     "L"
+    ],
+    [
+     51,
+     56,
+     "DATE",
+     "09/28"
+    ],
+    [
+     58,
+     61,
+     "FIN_ID",
+     "CVV"
+    ],
+    [
+     62,
+     65,
+     "FIN_ID",
+     "7O3"
+    ],
+    [
+     81,
+     93,
+     "FIN_ID",
+     "K4TR1NA V0SS"
+    ],
+    [
+     102,
+     107,
+     "CONTACT",
+     "kvoss"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [
+    "kvoss [at] example [dot] com"
+   ],
+   "over": [
+    "lowercase L for 1"
+   ],
+   "spans": [
+    [
+     0,
+     4,
+     "SECRET",
+     "Card"
+    ],
+    [
+     6,
+     25,
+     "FIN_ID",
+     "4lll llll llll llll"
+    ],
+    [
+     27,
+     36,
+     "DEMOGRAPHIC",
+     "lowercase"
+    ],
+    [
+     37,
+     44,
+     "SECRET",
+     "L for 1"
+    ],
+    [
+     51,
+     56,
+     "DATE",
+     "09/28"
+    ],
+    [
+     58,
+     61,
+     "FIN_ID",
+     "CVV"
+    ],
+    [
+     62,
+     65,
+     "FIN_ID",
+     "7O3"
+    ],
+    [
+     75,
+     79,
+     "SECRET",
+     "card"
+    ],
+    [
+     81,
+     93,
+     "FIN_ID",
+     "K4TR1NA V0SS"
+    ],
+    [
+     102,
+     107,
+     "CONTACT",
+     "kvoss"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 19,
+  "name": "Crypto, location, vehicle",
+  "n_redact": 5,
+  "n_keep": 1,
+  "presidio": {
+   "missed": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "1HGCM82633A004352"
+   ],
+   "over": [],
+   "spans": [
+    [
+     17,
+     59,
+     "CRYPTO",
+     "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+    ],
+    [
+     200,
+     209,
+     "US_PASSPORT",
+     "X41982736"
+    ],
+    [
+     200,
+     209,
+     "US_DRIVER_LICENSE",
+     "X41982736"
+    ],
+    [
+     148,
+     154,
+     "US_DRIVER_LICENSE",
+     "748817"
+    ],
+    [
+     160,
+     166,
+     "US_DRIVER_LICENSE",
+     "985428"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "0.42 BTC"
+   ],
+   "spans": [
+    [
+     10,
+     13,
+     "SECRET",
+     "BTC"
+    ],
+    [
+     17,
+     59,
+     "SECRET",
+     "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+    ],
+    [
+     80,
+     122,
+     "SECRET",
+     "0x52908400098527886E0F7030069857D2E4169EE7"
+    ],
+    [
+     128,
+     132,
+     "DEMOGRAPHIC",
+     "bike"
+    ],
+    [
+     145,
+     166,
+     "ADDRESS",
+     "40.748817, -73.985428"
+    ],
+    [
+     172,
+     189,
+     "GOV_ID",
+     "1HGCM82633A004352"
+    ],
+    [
+     200,
+     209,
+     "GOV_ID",
+     "X41982736"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "0.42 BTC"
+   ],
+   "spans": [
+    [
+     10,
+     13,
+     "SECRET",
+     "BTC"
+    ],
+    [
+     17,
+     59,
+     "SECRET",
+     "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+    ],
+    [
+     80,
+     122,
+     "SECRET",
+     "0x52908400098527886E0F7030069857D2E4169EE7"
+    ],
+    [
+     128,
+     132,
+     "DEMOGRAPHIC",
+     "bike"
+    ],
+    [
+     145,
+     166,
+     "ADDRESS",
+     "40.748817, -73.985428"
+    ],
+    [
+     172,
+     189,
+     "GOV_ID",
+     "1HGCM82633A004352"
+    ],
+    [
+     200,
+     209,
+     "GOV_ID",
+     "X41982736"
+    ]
+   ]
+  }
+ },
+ {
+  "case": 20,
+  "name": "Chat, Spanish",
+  "n_redact": 10,
+  "n_keep": 3,
+  "presidio": {
+   "missed": [
+    "lil_pez",
+    "lil_pez (#2)",
+    "lil_pez (#3)",
+    "mari.k",
+    "@pedro-salgado-7"
+   ],
+   "over": [],
+   "spans": [
+    [
+     25,
+     28,
+     "PERSON",
+     "Pez"
+    ],
+    [
+     30,
+     52,
+     "PERSON",
+     "Pedro Ezequiel Salgado"
+    ],
+    [
+     151,
+     180,
+     "PERSON",
+     "que tu cumpleaños es el 12 de"
+    ],
+    [
+     212,
+     216,
+     "DATE_TIME",
+     "12/5"
+    ],
+    [
+     218,
+     231,
+     "PERSON",
+     "calle Arrieta"
+    ],
+    [
+     238,
+     248,
+     "LOCATION",
+     "Montevideo"
+    ]
+   ]
+  },
+  "standard": {
+   "missed": [],
+   "over": [
+    "[09:14]",
+    "tix",
+    "mamá"
+   ],
+   "spans": [
+    [
+     1,
+     6,
+     "DATE",
+     "09:14"
+    ],
+    [
+     8,
+     15,
+     "NAME",
+     "lil_pez"
+    ],
+    [
+     17,
+     19,
+     "NAME",
+     "yo"
+    ],
+    [
+     25,
+     28,
+     "NAME",
+     "Pez"
+    ],
+    [
+     30,
+     52,
+     "NAME",
+     "Pedro Ezequiel Salgado"
+    ],
+    [
+     59,
+     64,
+     "DATE",
+     "09:15"
+    ],
+    [
+     66,
+     73,
+     "NAME",
+     "lil_pez"
+    ],
+    [
+     75,
+     80,
+     "NAME",
+     "venmo"
+    ],
+    [
+     84,
+     100,
+     "CONTACT",
+     "@pedro-salgado-7"
+    ],
+    [
+     109,
+     112,
+     "DEMOGRAPHIC",
+     "tix"
+    ],
+    [
+     114,
+     119,
+     "DATE",
+     "09:15"
+    ],
+    [
+     121,
+     127,
+     "NAME",
+     "mari.k"
+    ],
+    [
+     141,
+     145,
+     "NAME",
+     "mamá"
+    ],
+    [
+     158,
+     168,
+     "DEMOGRAPHIC",
+     "cumpleaños"
+    ],
+    [
+     175,
+     185,
+     "DATE",
+     "12 de mayo"
+    ],
+    [
+     187,
+     192,
+     "DATE",
+     "09:16"
+    ],
+    [
+     194,
+     201,
+     "NAME",
+     "lil_pez"
+    ],
+    [
+     212,
+     216,
+     "DATE",
+     "12/5"
+    ],
+    [
+     224,
+     236,
+     "ADDRESS",
+     "Arrieta 1420"
+    ],
+    [
+     238,
+     248,
+     "ADDRESS",
+     "Montevideo"
+    ]
+   ]
+  },
+  "thorough": {
+   "missed": [],
+   "over": [
+    "[09:14]",
+    "tix",
+    "mamá"
+   ],
+   "spans": [
+    [
+     1,
+     6,
+     "DATE",
+     "09:14"
+    ],
+    [
+     8,
+     15,
+     "NAME",
+     "lil_pez"
+    ],
+    [
+     17,
+     19,
+     "NAME",
+     "yo"
+    ],
+    [
+     25,
+     28,
+     "NAME",
+     "Pez"
+    ],
+    [
+     30,
+     52,
+     "NAME",
+     "Pedro Ezequiel Salgado"
+    ],
+    [
+     59,
+     64,
+     "DATE",
+     "09:15"
+    ],
+    [
+     66,
+     73,
+     "NAME",
+     "lil_pez"
+    ],
+    [
+     75,
+     80,
+     "NAME",
+     "venmo"
+    ],
+    [
+     84,
+     100,
+     "CONTACT",
+     "@pedro-salgado-7"
+    ],
+    [
+     109,
+     112,
+     "DEMOGRAPHIC",
+     "tix"
+    ],
+    [
+     114,
+     119,
+     "DATE",
+     "09:15"
+    ],
+    [
+     121,
+     145,
+     "NAME",
+     "mari.k: ok! also mi mamá"
+    ],
+    [
+     155,
+     157,
+     "DEMOGRAPHIC",
+     "tu"
+    ],
+    [
+     158,
+     168,
+     "DEMOGRAPHIC",
+     "cumpleaños"
+    ],
+    [
+     175,
+     185,
+     "DATE",
+     "12 de mayo"
+    ],
+    [
+     187,
+     192,
+     "DATE",
+     "09:16"
+    ],
+    [
+     194,
+     201,
+     "NAME",
+     "lil_pez"
+    ],
+    [
+     212,
+     216,
+     "DATE",
+     "12/5"
+    ],
+    [
+     218,
+     236,
+     "ADDRESS",
+     "calle Arrieta 1420"
+    ],
+    [
+     238,
+     248,
+     "ADDRESS",
+     "Montevideo"
+    ]
+   ]
+  }
+ }
+]

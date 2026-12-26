@@ -134,8 +134,43 @@ ORG_NOT_FIRST = (r"(?!(?:To|In|For|Of|On|At|By|From|With|And|Or|As|If|Dear|Re|Su
 def R(id, type, pattern, why, flags="", validator=None):
     return {"id": id, "type": type, "pattern": pattern, "flags": flags, "validator": validator, "why": why}
 
+# Obfuscated emails: "name (at) firm.com", "name[at]firm[dot]io", "NAME AT FIRM.NET", "name at firm dot net".
+# A bare " at " is common English ("arrived at Amazon.com"), so it counts only with a spelled-out " dot " or an
+# all-caps " AT "; the bracketed (at) / [at] forms take either kind of dot. The address must end in a known TLD.
+_TLDS = "com|net|org|io|co|uk|us|ca|au|de|fr|nl|eu|ch|se|no|dk|ie|in|sg|jp|nz|za|es|it|be|at|edu|gov|info|biz|ai|app|dev|me|tv"
+TLD = "(?:" + _TLDS + "|" + _TLDS.upper() + ")"
+SPELLED_DOT = r"(?:\s(?:dot|DOT)\s|\s?[\[(](?:dot|DOT)[\])]\s?)"
+ANY_DOT = rf"(?:\.|{SPELLED_DOT})"
+EMAIL_LOCAL = rf"(?<![\w.+-])[\w+-]{{1,64}}(?:{ANY_DOT}[\w+-]{{1,64}}){{0,3}}"
+EMAIL_LABEL = r"[\w-]{1,63}"
+# Function words that end up as the local part or host in prose ("look at this dot com bubble").
+EMAIL_STOP = r"(?:this|that|these|those|it|the|a|an|them|him|her|us|me|you|home|work|least|most|all|once|first|last|one|which|what)\s"
+# Action-item owners in meeting notes ("  C.M.: draft budget", "- TB: follow up ..."): initials before a colon at the
+# start of a line, followed by an action verb so headings such as "RE:" or "SSN:" are not taken as names.
+ACTION_VERBS = ("draft|send|check|follow up|review|share|update|book|chase|confirm|prepare|schedule|own|investigate|fix|"
+                "write|circulate|finalise|finalize|submit|set up|organise|organize|sign|approve|call|email|ping|reply|draft up")
+
 RULES = [
     R("email", "CONTACT", r"(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}", "email address pattern"),
+    R("email_obfuscated", "CONTACT",
+      rf"{EMAIL_LOCAL}\s?[\[(](?:at|AT)[\])]\s?{EMAIL_LABEL}(?:{ANY_DOT}{EMAIL_LABEL}){{0,3}}{ANY_DOT}{TLD}\b"
+      rf"|(?<![\w.+-])(?!{EMAIL_STOP}){EMAIL_LOCAL}\s(?:at|AT)\s(?!{EMAIL_STOP}){EMAIL_LABEL}(?:{ANY_DOT}{EMAIL_LABEL}){{0,3}}{SPELLED_DOT}{TLD}\b"
+      rf"|{EMAIL_LOCAL}\sAT\s{EMAIL_LABEL}(?:\.{EMAIL_LABEL}){{0,3}}\.{TLD}\b",
+      "email address written to dodge filters (name (at) firm dot com)"),
+    R("ssn_wrapped", "GOV_ID", r"\b\d{3}-\d{2}\n-?\d{4}\b|\b\d{3}-?\n\d{2}-\d{4}\b|\b\d{3}-\d{2}-\n\d{4}\b", "US social security number broken across a line"),
+    # NI-shaped codes are common (order refs, bay and lot codes), so a table cell or an NI cue must come first.
+    R("uk_nino", "GOV_ID", r"(?:\|[ \t]{1,4}|\b(?:NI|NINO|N\.I\.|National Insurance)[ \t]{0,2}(?:(?:number|no\.?|#)[ \t]{0,2})?[:#(]?[ \t]{0,2})"
+      r"(\b(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z](?:[ \n]?\d){6}[ \n]?[A-D]\b)", "UK National Insurance number in a table cell or after an NI cue"),
+    # Spaced digit runs are also scores, counts and 0/1 rows, so a phone cue must come first.
+    R("phone_spaced", "CONTACT", r"(?:\b(?:cell|mobile|phone|tel|call(?: me)?|callback|call back|voicemail|dial|ring|text|whatsapp|reach me|contact|number|no\.?)\b[^\n\d]{0,20}|\bon )"
+      r"(\d(?: \d){9,11})(?!\w)(?![.,]\d)(?! \d)", "phone number typed digit by digit after a phone cue"),
+    R("chat_handle", "NAME", r"(?<![\w:])\d{1,2}:\d{2}(?::\d{2})?\s(?!(?:am|pm)\b)([a-z][a-z0-9_-]{1,30}(?:\.[a-z0-9_-]{1,30}){0,2})(?=: )", "chat user name after a message timestamp"),
+    R("action_owner", "NAME", rf"\n[ \t]{{0,8}}(?:[-*\u2022][ \t]{{1,3}})?((?:[A-Z]\.){{2,3}}|[A-Z]{{2,3}})(?=:\s(?:{ACTION_VERBS})\b)", "initials of an action-item owner in meeting notes"),
+    R("signoff_name", "NAME", r"\n(?:> ?){0,4}((?:[A-Z]\.){1,3}[A-Z]?|[A-Z]{2,3}|[A-Z][a-z]{1,15})\n(?:> ?){0,4}(?:\n(?:> ?){0,4})?(?:Sent from my |From: |On [A-Z][a-z]{2} )", "sign-off name or initials above 'Sent from my ...' or a quoted reply header"),
+    R("cvv_after_expiry", "SECRET", r"\b(?:\d[ -]?){12,18}\d[|,;\t] ?(?:0[1-9]|1[0-2])/\d{2}[|,;\t] ?(\d{3,4})(?=[|,;\t\n])", "card security code after a card number and expiry in a record"),
+    R("per_surname_first", "NAME", r"\b(?:Per|per|cc|CC|cc:|with) ([A-Z][a-z'-]{1,30}, [A-Z][a-z'-]{1,30}),", "name written 'Surname, First' after 'per' or 'cc'"),
+    R("street_caps", "ADDRESS", rf"\b\d{{1,6}}[A-Z]?\s(?:[A-Z]{{2,20}}\s){{1,4}}(?:{STREET_SUFFIX.upper()})\b", "street address in capitals (scanned statements)"),
+    R("listed_surname_first", "NAME", r"(?:\|[ \t]|\b(?:To|From|Cc|Bcc|Employee|Manager|Name|Attendees|Reviewer|Approver)\s?:[ \t]{1,4})([A-Z][a-z'-]{1,30}, [A-Z][a-z'-]{1,30})(?=[ \t]{0,40}(?:\||\(|\n))", "name written 'Surname, First' in a table cell or after a To:/Employee: field"),
     R("url", "CONTACT", r"\bhttps?://[^\s<>\"')]+|\bwww\.[^\s<>\"')]+", "URL pattern", validator="personal_url"),
     R("ipv4", "NETWORK", r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b", "IPv4 address pattern"),
     R("ipv6", "NETWORK", r"\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b|\b(?:[0-9a-fA-F]{1,4}:){1,7}:(?:[0-9a-fA-F]{1,4}:?){0,6}[0-9a-fA-F]{0,4}\b", "IPv6 address pattern"),
@@ -149,6 +184,7 @@ RULES = [
       "last four digits after 'ending' / 'last four'", flags="i"),
     R("card", "FIN_ID", r"\b(?:\d[ -]?){12,18}\d\b", "card number with valid Luhn checksum", validator="luhn"),
     R("aba", "FIN_ID", r"\b\d{9}\b", "US routing number with valid ABA checksum", validator="aba"),
+    R("swift_header_bic", "FIN_ID", r"\{[12]:(?:F0[1-3]|[IO]\d{3})([A-Z]{6}[A-Z0-9]{2}[A-Z0-9]{4})", "BIC/LT address in a SWIFT FIN basic or application header block"),
     R("bic", "FIN_ID", r"\b[A-Z]{4}(?:US|GB|DE|FR|CH|IT|ES|NL|CA|AU|JP|SG|HK|IN|BE|IE|LU|SE|NO|DK|AT|PL|BR|MX|CN)[A-Z0-9]{2}(?:[A-Z0-9]{3})?\b", "SWIFT/BIC code pattern"),
     R("fin_keyword", "FIN_ID", r"\b(?:acct|account|a/c|iban|card|routing|aba|customer|member|policy|loan|client)\s*(?:no\.?|number|#|id)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{5,})", "identifier after an account/customer keyword", flags="i", validator="has_digit"),
     R("ssn", "GOV_ID", r"\b\d{3}-\d{2}-\d{4}\b", "US social security number pattern"),
@@ -251,7 +287,7 @@ def spec() -> dict:
                         "nonpersonal_date_pattern": lex.NONPERSONAL_DATE_PATTERN, "name_part_stop": lex.NAME_PART_STOP,
                         "common_word_names": lex.COMMON_WORD_NAMES, "thresholds": lex.THRESHOLDS, "solo_thresholds": lex.SOLO_THRESHOLDS,
                         "masked_rule_ids": lex.MASKED_RULE_IDS, "glue_pattern": lex.GLUE_PATTERN,
-                        "generic_terms": lex.GENERIC_TERMS},
+                        "generic_terms": lex.GENERIC_TERMS, "date_cue_pattern": lex.DATE_CUE_PATTERN, "secret_labels": lex.SECRET_LABELS, "duration_pattern": lex.DURATION_PATTERN},
             "groups": GROUPS, "gliner_labels": GLINER_LABELS, "direct_types": sorted(DIRECT_TYPES), "domains": DOMAINS}
 
 def spec_text() -> str:
