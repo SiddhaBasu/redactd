@@ -1020,5 +1020,151 @@
    "indirect_r90": 97.29729729729729,
    "leak_check_failures": 0
   }
+ },
+ "thorough:50@none": {
+  "dev_finance_hard": {
+   "char_precision": 67.87252957669425,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 3,
+   "indirect_r50": 98.86792452830188,
+   "indirect_r90": 98.11320754716981,
+   "leak_check_failures": 0
+  },
+  "dev_finance_v2": {
+   "char_precision": 68.55539464156408,
+   "direct_r50": 100.0,
+   "direct_r90": 99.46043165467626,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 99.74747474747475,
+   "indirect_r90": 99.74747474747475,
+   "leak_check_failures": 0
+  },
+  "dev_nemotron_fin_structured": {
+   "char_precision": 71.45877378435517,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 94.36619718309859,
+   "indirect_r90": 94.36619718309859,
+   "leak_check_failures": 0
+  },
+  "dev_nemotron_med": {
+   "char_precision": 63.026941362916006,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 91.12903225806451,
+   "indirect_r90": 90.3225806451613,
+   "leak_check_failures": 0
+  },
+  "dev_payments_struct": {
+   "char_precision": 57.92527596943108,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 1,
+   "indirect_r50": 99.7624703087886,
+   "indirect_r90": 99.2874109263658,
+   "leak_check_failures": 0
+  },
+  "dev_work": {
+   "char_precision": 77.51759874853344,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 99.79166666666667,
+   "indirect_r90": 98.54166666666667,
+   "leak_check_failures": 0
+  },
+  "dev_work_hard": {
+   "char_precision": 75.5403146792692,
+   "direct_r50": 99.5798319327731,
+   "direct_r90": 99.5798319327731,
+   "gold_direct_in_output": 5,
+   "indirect_r50": 100.0,
+   "indirect_r90": 100.0,
+   "leak_check_failures": 0
+  },
+  "eval_adversarial": {
+   "char_precision": 77.06222865412445,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 100.0,
+   "indirect_r90": 100.0,
+   "leak_check_failures": 0
+  },
+  "eval_fin_holdout2": {
+   "char_precision": 30.447045550698068,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 94.66666666666667,
+   "indirect_r90": 94.66666666666667,
+   "leak_check_failures": 0
+  },
+  "eval_gretel_en": {
+   "char_precision": 68.57142857142857,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 100.0,
+   "indirect_r90": 100.0,
+   "leak_check_failures": 0
+  },
+  "eval_gretel_fin": {
+   "char_precision": 33.44224206781384,
+   "direct_r50": 98.88888888888889,
+   "direct_r90": 97.77777777777777,
+   "gold_direct_in_output": 1,
+   "indirect_r50": 100.0,
+   "indirect_r90": 99.00990099009901,
+   "leak_check_failures": 0
+  },
+  "eval_gretel_fin_holdout": {
+   "char_precision": 28.049975502204802,
+   "direct_r50": 99.42528735632185,
+   "direct_r90": 97.70114942528735,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 97.67441860465117,
+   "indirect_r90": 97.67441860465117,
+   "leak_check_failures": 0
+  },
+  "eval_medical_synthetic": {
+   "char_precision": 77.28249194414607,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 98.0,
+   "indirect_r90": 79.33333333333333,
+   "leak_check_failures": 0
+  },
+  "eval_nemotron_fin": {
+   "char_precision": 74.59639126305792,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 0,
+   "indirect_r50": 97.72727272727273,
+   "indirect_r90": 97.72727272727273,
+   "leak_check_failures": 0
+  },
+  "eval_nemotron_fin_structured": {
+   "char_precision": 70.87455035971223,
+   "direct_r50": 99.68354430379746,
+   "direct_r90": 99.68354430379746,
+   "gold_direct_in_output": 1,
+   "indirect_r50": 97.98657718120805,
+   "indirect_r90": 97.31543624161074,
+   "leak_check_failures": 0
+  },
+  "eval_nemotron_med": {
+   "char_precision": 54.349924169309254,
+   "direct_r50": 100.0,
+   "direct_r90": 100.0,
+   "gold_direct_in_output": 1,
+   "indirect_r50": 100.0,
+   "indirect_r90": 97.29729729729729,
+   "leak_check_failures": 0
+  }
  }
 }
