@@ -221,12 +221,57 @@ export function nameVariants(v: string): [string, string][] {
   for (const p of parts) if (p.length >= 3 && isUpper(p[0])) add(p, "part of a detected name");
   if (base.length >= 5 && base.toUpperCase() !== base) add(base.toUpperCase(), "detected name in capitals");
   for (const p of parts) if (p.length >= 4 && isUpper(p[0]) && p.toUpperCase() !== p && !COMMON.has(p.toLowerCase())) add(p.toUpperCase(), "part of a detected name in capitals");
-  const alpha = parts.filter((p) => p.length >= 2 && p[0] >= "A" && p[0] <= "Z" && Array.from(p).every((c) => isLetter(c) || c === "-" || c === "'"));
+  const alpha = alphaParts(parts);
   if (alpha.length >= 2) {
     const f = alpha[0], l = alpha[alpha.length - 1];
     for (const s of [`${f[0]}. ${l}`, `${f[0]}.${l}`, `${f[0]} ${l}`]) add(s, "initial + surname of a detected name");
     const ini = alpha.map((p) => p[0]).join("");
     if (ini.length >= 2 && ini.length <= 4) add(ini, "initials of a detected name");
+  }
+  // H13 (EXP-005): "Last, First" reorder + dotted initials
+  const given = givenFirst(v), order = given.length ? given : alpha;
+  if (order.length >= 2) {
+    const f = order[0], l = order[order.length - 1];
+    for (const s of [`${f[0]}. ${l}`, `${f[0]}.${l}`, `${f[0]} ${l}`]) add(s, "initial + surname of a detected name");
+    const ini = order.map((p) => p[0]);
+    if (ini.length >= 2 && ini.length <= 4) {
+      add(ini.join(""), "initials of a detected name");
+      add(ini.join(".") + ".", "initials of a detected name"); add(ini.join(". ") + ".", "initials of a detected name");
+    }
+  }
+  return out;
+}
+
+function alphaParts(parts: string[]): string[] {
+  return parts.filter((p) => p.length >= 2 && p[0] >= "A" && p[0] <= "Z" && Array.from(p).every((c) => isLetter(c) || c === "-" || c === "'"));
+}
+
+/** "Doe, Jane [Ann]" -> ["Jane", "Ann", "Doe"]; [] when the name is not written surname-first (one comma, both sides). */
+function givenFirst(v: string): string[] {
+  const base = v.replace(POSSESSIVE, "");
+  const bits = base.split(",");
+  if (bits.length !== 2) return [];
+  const h = alphaParts(nameParts(bits[0]).filter((p) => !STOP.has(p.toLowerCase())));
+  const t = alphaParts(nameParts(bits[1]).filter((p) => !STOP.has(p.toLowerCase())));
+  return h.length && t.length ? [...t, ...h] : [];
+}
+
+/** Short forms of a detected person's given name (mirror of post.nickname_variants): a 3-5 letter proper prefix of a
+ *  given name of 5+ letters, optionally + "i" / "y" / "ie". Common words and name stop-words excluded. */
+export function nicknameVariants(v: string): string[] {
+  const given = givenFirst(v), order = given.length ? given : alphaParts(nameParts(v).filter((p) => !STOP.has(p.toLowerCase())));
+  if (order.length < 2) return [];
+  const f = order[0], cp = Array.from(f);
+  if (cp.length < 5 || !cp.every(isLetter) || f.toUpperCase() === f) return [];
+  const out: string[] = [];
+  for (let k = 3; k <= Math.min(5, cp.length - 1); k++) {
+    for (const suf of ["", "i", "y", "ie"]) {
+      const s = cp.slice(0, k).join("") + suf;
+      if (s === f || Array.from(s).length >= cp.length || out.includes(s)) continue;
+      const low = s.toLowerCase();
+      if (COMMON.has(low) || STOP.has(low) || GENERIC.has(low)) continue;
+      out.push(s);
+    }
   }
   return out;
 }
@@ -244,6 +289,7 @@ export function propagate(text: string, spans: Span[], minLen = 3): Span[] {
     needles.push(v); meta.push([sp.type, sp.label, "same value as another finding"]);
     if (sp.type === "NAME") {
       for (const [s, why] of nameVariants(v)) { needles.push(s); meta.push(["NAME", sp.label, why]); }
+      for (const s of nicknameVariants(v)) { needles.push(s); meta.push(["NAME", sp.label, "short form of a detected first name"]); }
       for (const p of nameParts(v)) {
         const low = p.toLowerCase();
         if (p.length >= 5 && !STOP.has(low) && !COMMON.has(low) && Array.from(p).every(isLetter) && !handleParts.includes(low)) handleParts.push(low);

@@ -1,0 +1,286 @@
+{
+ "exp": "EXP-005",
+ "hyp": "H13",
+ "tag": "frozen-A4-no-card-wrapped",
+ "commit": "86bc170",
+ "mode": "standard",
+ "arms": [
+  "A0",
+  "A4"
+ ],
+ "secs": 3,
+ "sets": {
+  "dev_work_hard": {
+   "A0": {
+    "all": {
+     "direct_recall50": 0.9816,
+     "direct_recall90": 0.939,
+     "doc_direct_recall": 0.835,
+     "indirect_recall50": 1.0,
+     "char_precision": 0.7775,
+     "span_precision": 0.6956,
+     "fp_per_1k_chars": 12.308,
+     "type_accuracy": 0.9073,
+     "direct_n": 2886
+    },
+    "leaks": 31,
+    "leak_check": 0,
+    "miss_by_label": {
+     "email@90": 45,
+     "first_name@50": 4,
+     "name@50": 23,
+     "name@90": 34,
+     "national_id@50": 15,
+     "national_id@90": 20,
+     "phone_number@50": 6,
+     "phone_number@90": 3,
+     "ssn@90": 10,
+     "user_name@50": 5,
+     "user_name@90": 11
+    }
+   },
+   "A4": {
+    "all": {
+     "direct_recall50": 0.9913,
+     "direct_recall90": 0.9796,
+     "doc_direct_recall": 0.925,
+     "indirect_recall50": 1.0,
+     "char_precision": 0.7796,
+     "span_precision": 0.6893,
+     "fp_per_1k_chars": 12.308,
+     "type_accuracy": 0.935,
+     "direct_n": 2886
+    },
+    "leaks": 23,
+    "leak_check": 0,
+    "miss_by_label": {
+     "name@50": 20,
+     "name@90": 22,
+     "ssn@90": 1,
+     "user_name@50": 5,
+     "user_name@90": 11
+    }
+   }
+  },
+  "dev_finance_hard": {
+   "A0": {
+    "all": {
+     "direct_recall50": 0.9954,
+     "direct_recall90": 0.9671,
+     "doc_direct_recall": 0.955,
+     "indirect_recall50": 0.9883,
+     "char_precision": 0.6869,
+     "span_precision": 0.5578,
+     "fp_per_1k_chars": 20.354,
+     "type_accuracy": 0.907,
+     "direct_n": 1946
+    },
+    "leaks": 10,
+    "leak_check": 0,
+    "miss_by_label": {
+     "email@90": 45,
+     "first_name@50": 1,
+     "name@50": 3,
+     "name@90": 4,
+     "phone_number@50": 5,
+     "phone_number@90": 4,
+     "street_address@90": 2
+    }
+   },
+   "A4": {
+    "all": {
+     "direct_recall50": 0.9985,
+     "direct_recall90": 0.9954,
+     "doc_direct_recall": 0.985,
+     "indirect_recall50": 0.9883,
+     "char_precision": 0.689,
+     "span_precision": 0.5502,
+     "fp_per_1k_chars": 20.354,
+     "type_accuracy": 0.9151,
+     "direct_n": 1946
+    },
+    "leaks": 7,
+    "leak_check": 0,
+    "miss_by_label": {
+     "name@50": 3,
+     "name@90": 4,
+     "street_address@90": 2
+    }
+   }
+  },
+  "dev_work": {
+   "A0": {
+    "all": {
+     "direct_recall50": 0.9996,
+     "direct_recall90": 0.9988,
+     "doc_direct_recall": 0.995,
+     "indirect_recall50": 0.9978,
+     "char_precision": 0.814,
+     "span_precision": 0.7026,
+     "fp_per_1k_chars": 11.002,
+     "type_accuracy": 0.9768,
+     "direct_n": 2503
+    },
+    "leaks": 0,
+    "leak_check": 0,
+    "miss_by_label": {
+     "device_identifier@90": 1,
+     "name@50": 1,
+     "password@90": 1
+    }
+   },
+   "A4": {
+    "all": {
+     "direct_recall50": 0.9996,
+     "direct_recall90": 0.9988,
+     "doc_direct_recall": 0.995,
+     "indirect_recall50": 0.9978,
+     "char_precision": 0.814,
+     "span_precision": 0.7026,
+     "fp_per_1k_chars": 11.002,
+     "type_accuracy": 0.9768,
+     "direct_n": 2503
+    },
+    "leaks": 0,
+    "leak_check": 0,
+    "miss_by_label": {
+     "device_identifier@90": 1,
+     "name@50": 1,
+     "password@90": 1
+    }
+   }
+  },
+  "dev_finance_v2": {
+   "A0": {
+    "all": {
+     "direct_recall50": 0.9888,
+     "direct_recall90": 0.9874,
+     "doc_direct_recall": 0.96,
+     "indirect_recall50": 0.9929,
+     "char_precision": 0.7256,
+     "span_precision": 0.636,
+     "fp_per_1k_chars": 12.89,
+     "type_accuracy": 0.9369,
+     "direct_n": 2136
+    },
+    "leaks": 23,
+    "leak_check": 0,
+    "miss_by_label": {
+     "cvv@50": 21,
+     "employee_id@90": 3,
+     "name@50": 1,
+     "swift_bic@50": 2
+    }
+   },
+   "A4": {
+    "all": {
+     "direct_recall50": 0.9888,
+     "direct_recall90": 0.9874,
+     "doc_direct_recall": 0.96,
+     "indirect_recall50": 0.9929,
+     "char_precision": 0.7256,
+     "span_precision": 0.636,
+     "fp_per_1k_chars": 12.89,
+     "type_accuracy": 0.9369,
+     "direct_n": 2136
+    },
+    "leaks": 23,
+    "leak_check": 0,
+    "miss_by_label": {
+     "cvv@50": 21,
+     "employee_id@90": 3,
+     "name@50": 1,
+     "swift_bic@50": 2
+    }
+   }
+  },
+  "eval_gretel_fin": {
+   "A0": {
+    "all": {
+     "direct_recall50": 0.9928,
+     "direct_recall90": 0.9841,
+     "doc_direct_recall": 0.977,
+     "indirect_recall50": 0.9619,
+     "char_precision": 0.4008,
+     "span_precision": 0.314,
+     "fp_per_1k_chars": 7.654,
+     "type_accuracy": 0.9383,
+     "direct_n": 690
+    },
+    "leaks": 3,
+    "leak_check": 0,
+    "miss_by_label": {
+     "credit_card_security_code@50": 2,
+     "name@50": 1,
+     "name@90": 3,
+     "phone_number@50": 1,
+     "phone_number@90": 2,
+     "street_address@50": 1,
+     "street_address@90": 1
+    }
+   },
+   "A4": {
+    "all": {
+     "direct_recall50": 0.9928,
+     "direct_recall90": 0.9841,
+     "doc_direct_recall": 0.977,
+     "indirect_recall50": 0.9619,
+     "char_precision": 0.4008,
+     "span_precision": 0.314,
+     "fp_per_1k_chars": 7.654,
+     "type_accuracy": 0.9383,
+     "direct_n": 690
+    },
+    "leaks": 3,
+    "leak_check": 0,
+    "miss_by_label": {
+     "credit_card_security_code@50": 2,
+     "name@50": 1,
+     "name@90": 3,
+     "phone_number@50": 1,
+     "phone_number@90": 2,
+     "street_address@50": 1,
+     "street_address@90": 1
+    }
+   }
+  },
+  "eval_nemotron_fin": {
+   "A0": {
+    "all": {
+     "direct_recall50": 0.9993,
+     "direct_recall90": 0.9993,
+     "doc_direct_recall": 0.9967,
+     "indirect_recall50": 0.9726,
+     "char_precision": 0.8147,
+     "span_precision": 0.7881,
+     "fp_per_1k_chars": 2.65,
+     "type_accuracy": 0.9566,
+     "direct_n": 1412
+    },
+    "leaks": 1,
+    "leak_check": 0,
+    "miss_by_label": {
+     "email@50": 1
+    }
+   },
+   "A4": {
+    "all": {
+     "direct_recall50": 0.9993,
+     "direct_recall90": 0.9993,
+     "doc_direct_recall": 0.9967,
+     "indirect_recall50": 0.9726,
+     "char_precision": 0.8147,
+     "span_precision": 0.7881,
+     "fp_per_1k_chars": 2.65,
+     "type_accuracy": 0.9566,
+     "direct_n": 1412
+    },
+    "leaks": 1,
+    "leak_check": 0,
+    "miss_by_label": {
+     "email@50": 1
+    }
+   }
+  }
+ }
+}

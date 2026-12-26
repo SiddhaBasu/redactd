@@ -99,8 +99,20 @@ def nhs_ok(v: str) -> bool:
     c = 11 - sum(x * w for x, w in zip(d[:9], range(10, 1, -1))) % 11
     return (0 if c == 11 else c) == d[9] and c != 10
 
+_OBF_AT = ("[at]", "(at)", "{at}", "[AT]", "(AT)", "{AT}", " AT ", " at ")
+_OBF_DOT = (" dot ", " DOT ", "[dot]", "(dot)", "{dot}", "[DOT]", "(DOT)", "{DOT}")
+def obf_email(v: str) -> bool:
+    """An obfuscated email ("jane dot doe at example dot com", "jane[at]example[dot]com"): local part >= 2 characters;
+    a lower-case " at " only counts when the host spells out a dot, so "works at Acme.com" is not an address."""
+    for tok in _OBF_AT:
+        i = v.find(tok)
+        if i >= 0: break
+    else: return False
+    if len(v[:i].strip()) < 2: return False
+    return tok != " at " or any(d in v[i + len(tok):] for d in _OBF_DOT)
+
 VALIDATORS = {"npi": npi_ok, "dea": dea_ok, "nhs": nhs_ok, "coords": coords, "personal_url": personal_url, "mixed_alnum": mixed_alnum, "luhn": luhn, "aba": aba, "iban": iban_ok, "iban_prefix": iban_prefix, "has_digit": has_digit, "org_shape": org_shape,
-              "masked_iban": masked_iban, "digits_8_15": digit_count(8, 15), "digits_9_15": digit_count(9, 15), "digits_9_11": digit_count(9, 11)}
+              "masked_iban": masked_iban, "digits_8_15": digit_count(8, 15), "digits_9_15": digit_count(9, 15), "digits_9_11": digit_count(9, 11), "obf_email": obf_email}
 
 # ---------------------------------------------------------------- rule table
 MONTH = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
@@ -136,6 +148,8 @@ def R(id, type, pattern, why, flags="", validator=None):
 
 RULES = [
     R("email", "CONTACT", r"(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}", "email address pattern"),
+    R("email_obfuscated", "CONTACT", r"(?<![\w.+-])[A-Za-z0-9][\w+-]{0,40}(?:(?:\.| dot | DOT )[\w+-]{1,40}){0,3}(?: ?[\[({](?:at|AT)[\])}] ?| AT | at )[A-Za-z0-9][\w-]{0,62}(?:(?: ?[\[({](?:dot|DOT)[\])}] ?| dot | DOT |\.)[A-Za-z0-9][\w-]{0,62}){0,3}(?: ?[\[({](?:dot|DOT)[\])}] ?| dot | DOT |\.)[A-Za-z]{2,6}\b",
+      "obfuscated email address (at / dot spelled out)", validator="obf_email"),
     R("url", "CONTACT", r"\bhttps?://[^\s<>\"')]+|\bwww\.[^\s<>\"')]+", "URL pattern", validator="personal_url"),
     R("ipv4", "NETWORK", r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b", "IPv4 address pattern"),
     R("ipv6", "NETWORK", r"\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b|\b(?:[0-9a-fA-F]{1,4}:){1,7}:(?:[0-9a-fA-F]{1,4}:?){0,6}[0-9a-fA-F]{0,4}\b", "IPv6 address pattern"),
@@ -152,6 +166,9 @@ RULES = [
     R("bic", "FIN_ID", r"\b[A-Z]{4}(?:US|GB|DE|FR|CH|IT|ES|NL|CA|AU|JP|SG|HK|IN|BE|IE|LU|SE|NO|DK|AT|PL|BR|MX|CN)[A-Z0-9]{2}(?:[A-Z0-9]{3})?\b", "SWIFT/BIC code pattern"),
     R("fin_keyword", "FIN_ID", r"\b(?:acct|account|a/c|iban|card|routing|aba|customer|member|policy|loan|client)\s*(?:no\.?|number|#|id)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{5,})", "identifier after an account/customer keyword", flags="i", validator="has_digit"),
     R("ssn", "GOV_ID", r"\b\d{3}-\d{2}-\d{4}\b", "US social security number pattern"),
+    R("ssn_wrapped", "GOV_ID", r"\b\d{3}(?:-[ \t]{0,4}\n[ \t]{0,8}-?|[ \t]{0,4}\n[ \t]{0,8}-)\d{2}-\d{4}\b|\b\d{3}-\d{2}(?:-[ \t]{0,4}\n[ \t]{0,8}-?|[ \t]{0,4}\n[ \t]{0,8}-)\d{4}\b", "US social security number broken across lines"),
+    R("uk_nino", "GOV_ID", r"\b(?!BG|GB|NK|KN|NT|TN|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z](?: | ?\n[ \t]{0,8})?\d(?: | ?\n[ \t]{0,8})?\d(?: | ?\n[ \t]{0,8})?\d(?: | ?\n[ \t]{0,8})?\d(?: | ?\n[ \t]{0,8})?\d(?: | ?\n[ \t]{0,8})?\d(?: | ?\n[ \t]{0,8})?[A-D]\b",
+      "UK National Insurance number (HMRC NIM39110 format)"),
     R("gov_keyword", "GOV_ID", r"\b(?:ssn|social security(?: number)?|passport(?: no\.?| number)?|driver'?s? licen[cs]e(?: no\.?| number)?|tax id|tin|ein)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,})", "identifier after an SSN/passport/licence keyword", flags="i", validator="has_digit"),
     # --- health identifiers (always on: keyword-anchored or checksummed)
     R("mrn_keyword", "GOV_ID", r"\b(?:MRN|medical record(?: no\.?| number| #)?|patient (?:id|no\.?|number)|chart (?:no\.?|number|#)|hospital (?:no\.?|number))\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,})",
@@ -166,6 +183,7 @@ RULES = [
     R("phone_intl", "CONTACT", r"(?<![\w+])\+\d{1,3}(?:[ .\-]?\(?\d{1,5}\)?){2,6}(?!\w)", "international phone number pattern", validator="digits_8_15"),
     R("phone_00", "CONTACT", r"(?<![\w.,])00\d{1,3}(?:[ .\-]\d{2,5}){2,5}(?!\w)", "international phone number pattern (00 prefix)", validator="digits_9_15"),
     R("phone_trunk", "CONTACT", r"(?<![\w.,])\(?0\d{1,4}\)?[ \-]\d{3,4}(?:[ \-]?\d{3,6})?(?!\w)(?![.,]\d)", "phone number with trunk prefix (UK/EU/AU style)", validator="digits_9_11"),
+    R("phone_spaced", "CONTACT", r"(?<!\d)(?<!\d )\d(?: \d){9,14}(?! ?\d)", "phone number written with a space between every digit"),
     R("date_iso", "DATE", r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)?\b", "ISO date pattern"),
     R("date_numeric", "DATE", r"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b", "numeric date pattern"),
     R("date_long", "DATE", rf"\b{MONTH}\.? \d{{1,2}}(?:st|nd|rd|th)?,? \d{{4}}\b|\b\d{{1,2}}(?:st|nd|rd|th)? {MONTH}\.?,? \d{{4}}\b", "written date pattern"),
@@ -198,6 +216,7 @@ RULES = [
       "organisation name pattern (bank / company suffix)", validator="org_shape"),
 ]
 WHY = {r["id"]: r["why"] for r in RULES}
+H13_RULE_IDS = frozenset({"email_obfuscated", "ssn_wrapped", "uk_nino", "phone_spaced"})   # EXP-005 arm A1
 RULES_VERSION = __import__("hashlib").sha256(json.dumps(RULES, sort_keys=True).encode()).hexdigest()[:12]
 
 def _compile(r):
@@ -206,6 +225,7 @@ def _compile(r):
     return r["id"], r["type"], rx, VALIDATORS.get(r["validator"]) if r["validator"] else None
 
 COMPILED = [_compile(r) for r in RULES]
+COMPILED_ALL = COMPILED
 REFINERS = frozenset(r["id"] for r in RULES if r["validator"] in ("iban_prefix",))   # validators that return a length
 
 def detect_detailed(text: str):

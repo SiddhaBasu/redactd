@@ -106,10 +106,22 @@ export function nhsOk(v: string): boolean {
   if (c === 11) c = 0;
   return c === d[9];
 }
+const OBF_AT = ["[at]", "(at)", "{at}", "[AT]", "(AT)", "{AT}", " AT ", " at "];
+const OBF_DOT = [" dot ", " DOT ", "[dot]", "(dot)", "{dot}", "[DOT]", "(DOT)", "{DOT}"];
+/** Obfuscated email: local part >= 2 characters; a lower-case " at " only counts when the host spells out a dot. */
+export function obfEmail(v: string): boolean {
+  for (const tok of OBF_AT) {
+    const i = v.indexOf(tok);
+    if (i < 0) continue;
+    if (Array.from(v.slice(0, i).trim()).length < 2) return false;
+    return tok !== " at " || OBF_DOT.some((d) => v.slice(i + tok.length).includes(d));
+  }
+  return false;
+}
 const VALIDATORS: Record<string, (v: string) => boolean | number> = {
   npi: npiOk, dea: deaOk, nhs: nhsOk,
   coords, personal_url: personalUrl, mixed_alnum: mixedAlnum, luhn, aba, iban: ibanOk, iban_prefix: ibanPrefix, has_digit: hasDigit, org_shape: orgShape, masked_iban: maskedIban,
-  digits_8_15: digitCount(8, 15), digits_9_15: digitCount(9, 15), digits_9_11: digitCount(9, 11),
+  digits_8_15: digitCount(8, 15), digits_9_15: digitCount(9, 15), digits_9_11: digitCount(9, 11), obf_email: obfEmail,
 };
 const REFINERS = new Set<string>(spec.refiners);
 

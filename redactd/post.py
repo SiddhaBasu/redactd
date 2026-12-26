@@ -247,12 +247,53 @@ def name_variants(v: str) -> list[tuple[str, str]]:
     if len(base) >= 5 and base.upper() != base: add(base.upper(), "detected name in capitals")
     for p in parts:
         if len(p) >= 4 and _is_upper(p[0]) and p.upper() != p and p.lower() not in _COMMON: add(p.upper(), "part of a detected name in capitals")
-    alpha = [p for p in parts if len(p) >= 2 and "A" <= p[0] <= "Z" and all(_is_letter(c) or c in "-'" for c in p)]
+    alpha = _alpha_parts(parts)
     if len(alpha) >= 2:
         f, l = alpha[0], alpha[-1]
         for s in (f"{f[0]}. {l}", f"{f[0]}.{l}", f"{f[0]} {l}"): add(s, "initial + surname of a detected name")
         ini = "".join(p[0] for p in alpha)
         if 2 <= len(ini) <= 4: add(ini, "initials of a detected name")
+    if H13_VARIANTS:
+        order = _given_first(v) or alpha
+        if len(order) >= 2:
+            f, l = order[0], order[-1]
+            for s in (f"{f[0]}. {l}", f"{f[0]}.{l}", f"{f[0]} {l}"): add(s, "initial + surname of a detected name")
+            ini = "".join(p[0] for p in order)
+            if 2 <= len(ini) <= 4:
+                add(ini, "initials of a detected name")
+                add(".".join(ini) + ".", "initials of a detected name"); add(". ".join(ini) + ".", "initials of a detected name")
+    return out
+
+H13_VARIANTS = True    # H13 (EXP-005): "Last, First" reorder + dotted initials
+H13_NICKNAMES = True   # H13 (EXP-005): short forms that are a prefix of a detected first name
+
+def _alpha_parts(parts: list[str]) -> list[str]:
+    return [p for p in parts if len(p) >= 2 and "A" <= p[0] <= "Z" and all(_is_letter(c) or c in "-'" for c in p)]
+
+def _given_first(v: str) -> list[str]:
+    """"Doe, Jane [Ann]" -> ["Jane", "Ann", "Doe"]; [] when the name is not written surname-first (one comma, both sides)."""
+    base = _POSSESSIVE.sub("", v)
+    if base.count(",") != 1: return []
+    head, tail = base.split(",")
+    h = _alpha_parts([p for p in name_parts(head) if p.lower() not in _STOP])
+    t = _alpha_parts([p for p in name_parts(tail) if p.lower() not in _STOP])
+    return t + h if h and t else []
+
+def nickname_variants(v: str) -> list[str]:
+    """Short forms of a detected person's given name: a capitalised 3-5 letter proper prefix of a given name of 5+
+    letters, optionally + "i" / "y" / "ie" ("Kat", "Katie" for "Katherine"). Common words and name stop-words excluded."""
+    order = _given_first(v) or _alpha_parts([p for p in name_parts(v) if p.lower() not in _STOP])
+    if len(order) < 2: return []
+    f = order[0]
+    if len(f) < 5 or not all(_is_letter(c) for c in f) or f.upper() == f: return []
+    out = []
+    for k in range(3, min(5, len(f) - 1) + 1):
+        for suf in ("", "i", "y", "ie"):
+            s = f[:k] + suf
+            if s == f or len(s) >= len(f) or s in out: continue
+            low = s.lower()
+            if low in _COMMON or low in _STOP or low in _GENERIC: continue
+            out.append(s)
     return out
 
 def propagate_spans(text: str, spans: list[Span], min_len: int = 3) -> list[Span]:
@@ -269,6 +310,9 @@ def propagate_spans(text: str, spans: list[Span], min_len: int = 3) -> list[Span
         if sp.type == "NAME":
             for s, why in name_variants(v):
                 needles.append(s); meta.append(("NAME", sp.label, why))
+            if H13_NICKNAMES:
+                for s in nickname_variants(v):
+                    needles.append(s); meta.append(("NAME", sp.label, "short form of a detected first name"))
             for p in name_parts(v):
                 if len(p) >= 5 and p.lower() not in _STOP and p.lower() not in _COMMON and all(_is_letter(c) for c in p):
                     if p.lower() not in handle_parts: handle_parts.append(p.lower())

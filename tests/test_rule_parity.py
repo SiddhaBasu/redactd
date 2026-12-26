@@ -40,6 +40,11 @@ EXTRA = [  # hand-written edge cases: astral characters, non-breaking spaces, od
     "622091000019" + "12345678".ljust(17) + "0000100000" + "EMP001".ljust(15) + "Ünal 😀".ljust(22) + "  0091000010000001",
     "UNA:+.? 'UNB+UNOC:3+X+Y'UNH+1+PAYMUL:D:96A:UN'NAD+BY+123::9++O?'Brien Ltd+1 Main St+Springfield+IL+62701+US'"
     "FII+BF+DE89370400440532013000:Jane Doe+DEUTDEFF:25:5::::Some Bank:Frankfurt'CTA+IC+:Bo Li'NAD+BE+++Zoë 😀 Ünal+Rue 1+Lyon'UNZ+1'",
+    # H13 (EXP-005): obfuscated emails, wrapped / spaced identifiers, "Last, First" and dotted initials, short given names
+    "Mail jane.doe AT EXAMPLE.COM or jd[at]mail[dot]co[dot]uk or jane dot doe at example dot com; he works at Acme.com.",
+    "NI: AB 12 3\n4 56 C, QQ123456C, BG123456A, AB123456C. SSN 123-45\n-6789. Card 4111 1111\n1111 1111. Call 0 7 7 0 0 9 0 0 1 2 3 now.",
+    "Reviewer: Doe, Jane\nNotes by JD and J.D. and J. D. Katherine Smith joined; Kathy and Katie said hi. Smith, Katherine Ann (KAS).",
+    "Name: Jennifer 😀 Lopez. Jenny and Jen agreed. Ünal Öztürk met Ünal. William Brown: Will, Willy, Wil.",
 ]
 OPTION_SETS = [{}, {"keep_last4": True, "custom_terms": ["Project Falcon", "wire"], "allow_terms": ["Royal Bank of Canada"], "exclude_types": ["DATE"]},
                {"org_allowlist": False, "drop_nonpersonal_dates": False}, {"institution_ids": "keep"}, {"structure": False}]
