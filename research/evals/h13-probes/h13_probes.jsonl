@@ -1,0 +1,40 @@
+{"rule": "phone_spaced", "kind": "neg", "text": "Survey item scores: 4 5 3 4 5 4 4 3 5 4 (n=10)."}
+{"rule": "phone_spaced", "kind": "neg", "text": "Week   M T W T F S S\nTickets 1 0 2 1 0 3 1 1 0 2 4\n"}
+{"rule": "phone_spaced", "kind": "neg", "text": "Bins are labelled 0 1 2 3 4 5 6 7 8 9 in the chart."}
+{"rule": "phone_spaced", "kind": "neg", "text": "A = [1 0 0 0 1 0 0 0 1 0 0 1]"}
+{"rule": "phone_spaced", "kind": "neg", "text": "Votes per round: 3 7 2 9 4 4 1 8 6 5 2"}
+{"rule": "phone_spaced", "kind": "neg", "text": "Seat map row C: 1 1 0 1 0 0 1 1 1 0"}
+{"rule": "uk_nino", "kind": "neg", "text": "Replace filter PC123456A before Friday."}
+{"rule": "uk_nino", "kind": "neg", "text": "Order ref SW 12 34 56 A shipped."}
+{"rule": "uk_nino", "kind": "neg", "text": "Bay CE 10 12 14 A is free."}
+{"rule": "uk_nino", "kind": "neg", "text": "Total HR 12\n   34 56 D items"}
+{"rule": "uk_nino", "kind": "neg", "text": "Section JK 12 34\n56 C. Contents"}
+{"rule": "uk_nino", "kind": "neg", "text": "Lot MA 123456 B passed QA."}
+{"rule": "uk_nino", "kind": "neg", "text": "Gate WP 22 41 07 C closes at 6."}
+{"rule": "email_obfuscated", "kind": "neg", "text": "The guide is available at docs.example.com today."}
+{"rule": "email_obfuscated", "kind": "neg", "text": "Revenue was up at Amazon.com last quarter."}
+{"rule": "email_obfuscated", "kind": "neg", "text": "She logged in at portal.acme.io at 9am."}
+{"rule": "email_obfuscated", "kind": "neg", "text": "We look at this dot com bubble again."}
+{"rule": "email_obfuscated", "kind": "neg", "text": "Tickets are sold at box office dot net prices."}
+{"rule": "email_obfuscated", "kind": "neg", "text": "Data sits at rest in s3.region.io buckets."}
+{"rule": "card_wrapped", "kind": "neg", "text": "021000021\n123456780\n026009593\n"}
+{"rule": "card_wrapped", "kind": "neg", "text": "Routing 021000021\nAccount 4111111111\n"}
+{"rule": "card_wrapped", "kind": "neg", "text": "Ref 1234 5678\n9012 3456 7 units"}
+{"rule": "ssn_wrapped", "kind": "neg", "text": "Build 123-45-\n6789 passed"}
+{"rule": "dotted_initials", "kind": "neg", "text": "Uma Singh joined the U.S. desk."}
+{"rule": "dotted_initials", "kind": "neg", "text": "Nadia Vos works for Acme N.V. in Utrecht."}
+{"rule": "dotted_initials", "kind": "neg", "text": "Sara Alves moved to Lisbon S.A. offices."}
+{"rule": "nickname_prefix", "kind": "neg", "text": "Octavia Reyes will present on 3 Oct."}
+{"rule": "nickname_prefix", "kind": "neg", "text": "Marcus Lee: deadline 14 Mar."}
+{"rule": "nickname_prefix", "kind": "neg", "text": "Junia Park, Jun 2026 review"}
+{"rule": "nickname_prefix", "kind": "neg", "text": "Decima Hart filed it on 2 Dec."}
+{"rule": "nickname_prefix", "kind": "neg", "text": "Sunita Rao is off on Sun."}
+{"rule": "nickname_prefix", "kind": "neg", "text": "Robert Kay said not to Rob the budget."}
+{"rule": "nickname_prefix", "kind": "neg", "text": "Donovan Fry: Don't wait."}
+{"rule": "nickname_prefix", "kind": "neg", "text": "Augustine Bell, Aug figures"}
+{"rule": "nickname_prefix", "kind": "neg", "text": "Janetta Moss \u2014 Jan close"}
+{"rule": "phone_spaced", "kind": "pos", "text": "call me on 0 7 7 0 0 9 0 0 1 2 3", "value": "0 7 7 0 0 9 0 0 1 2 3"}
+{"rule": "uk_nino", "kind": "pos", "text": "NI number: JM 12 34 56 C", "value": "JM 12 34 56 C"}
+{"rule": "uk_nino", "kind": "pos", "text": "NINO AB 12 3\n4 56 C", "value": "AB 12 3\n4 56 C"}
+{"rule": "email_obfuscated", "kind": "pos", "text": "write to jane.roe at example dot com", "value": "jane.roe at example dot com"}
+{"rule": "email_obfuscated", "kind": "pos", "text": "jroe [at] mail [dot] example [dot] org", "value": "jroe [at] mail [dot] example [dot] org"}
