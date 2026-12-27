@@ -41,7 +41,7 @@ def test_manual_selections_are_not_widened():
 def test_partial_word_findings_are_widened_too():
     # same failure with letters: "TIC" found inside "SEMANTIC"; elsewhere "TIC" sat between two redacted runs
     t = "type SEMANTIC and 4471TIC9921 end"
-    out, leaks = run(t, [sp(t, "TIC", "SECRET"), sp(t, "4471", "FIN_ID"), sp(t, "9921", "FIN_ID")])
+    out, leaks = run(t, [sp(t, "TIC", "NAME"), sp(t, "4471", "FIN_ID"), sp(t, "9921", "FIN_ID")])
     assert leaks == [] and "SEMANTIC" not in out and "4471" not in out   # the redacted value is now the whole word
 
 def test_glued_letter_and_digit_runs_stay_separate():

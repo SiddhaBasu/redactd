@@ -44,6 +44,10 @@ def raw_spans(name, sensitivity=0.35, floor=0.15, with_rules=True):
     """-> [(row, [Span])] with the same score cut-offs the shipped pipeline applies at the default sensitivity."""
     rows = load(name); raws = [json.loads(l) for l in open(f"{ROOT}/bench/out/raw_{name}.jsonl")]
     assert [x["id"] for x in raws] == [r["id"] for r in rows], "stale cache: re-run `devtools.py cache`"
+    return spans_from(rows, raws, sensitivity, floor, with_rules)
+
+def spans_from(rows, raws, sensitivity=0.35, floor=0.15, with_rules=True):
+    """rows + their cached raw model findings (same order) -> [(row, [Span])], rules re-run so rule edits count."""
     out = []
     for r, x in zip(rows, raws):
         sp = [Span(s, e, t, "rules", None, rid, [], ["rules"]) for s, e, t, rid in rules.detect_detailed(r["text"])] if with_rules else []

@@ -1,0 +1,80 @@
+0 a 
+1 a 
+2 a 
+3 a 
+4 d expense-report-id
+5 a 
+6 d department-of-named-person
+7 a 
+8 d job-level-of-named-person
+9 a 
+10 a 
+11 a 
+12 d offer-id
+13 a 
+14 a 
+15 a 
+16 a 
+17 b salary-of-named-person
+18 a 
+19 a 
+20 a 
+21 a 
+22 b phone-extension-of-named-person
+23 b salary-of-named-person
+24 a 
+25 b salary-of-named-person
+26 d offer-id
+27 a 
+28 a 
+29 a 
+30 a 
+31 a 
+32 a 
+33 d ticket-of-named-person
+34 a 
+35 a 
+36 a 
+37 d health-fact-of-named-person
+38 d ticket-of-named-person
+39 a 
+40 a 
+41 b salary-of-named-person
+42 a 
+43 a 
+44 a 
+45 d expense-report-id
+46 a 
+47 a 
+48 a 
+49 a 
+50 d relationship-of-contact
+51 a 
+52 d asset-tag-of-named-person
+53 a 
+54 a 
+55 a 
+56 a 
+57 a 
+58 a 
+59 d offer-id
+60 b phone-extension-of-named-person
+61 a 
+62 b salary-of-named-person
+63 a 
+64 a 
+65 b salary-of-named-person
+66 d expense-report-id
+67 a 
+68 a 
+69 b phone-extension-of-named-person
+70 a 
+71 a 
+72 a 
+73 a 
+74 a 
+75 d department-of-named-person
+76 a 
+77 a 
+78 a 
+79 a 

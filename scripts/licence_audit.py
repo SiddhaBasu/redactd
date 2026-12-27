@@ -25,7 +25,7 @@ REVIEWED = {
     "typing_extensions": "PSF-2.0", "typing-extensions": "PSF-2.0",
     "numpy": "BSD-3-Clause with bundled BSD/MIT/Zlib components",
     "torch": "BSD-3-Clause", "sympy": "BSD-3-Clause", "networkx": "BSD-3-Clause", "mpmath": "BSD-3-Clause", "fsspec": "BSD-3-Clause",
-    "onnxruntime": "MIT", "protobuf": "BSD-3-Clause", "flatbuffers": "Apache-2.0", "coloredlogs": "MIT", "humanfriendly": "MIT",
+    "tokenizers": "Apache-2.0 (huggingface/tokenizers LICENSE; 0.23.x wheels ship no licence metadata)", "onnxruntime": "MIT", "protobuf": "BSD-3-Clause", "flatbuffers": "Apache-2.0", "coloredlogs": "MIT", "humanfriendly": "MIT",
     "huggingface_hub": "Apache-2.0", "huggingface-hub": "Apache-2.0", "hf-xet": "Apache-2.0", "sentencepiece": "Apache-2.0", "regex": "Apache-2.0 AND CNRI-Python",
     "python-multipart": "Apache-2.0", "lxml": "BSD-3-Clause", "pillow": "MIT-CMU (HPND)", "packaging": "Apache-2.0 OR BSD-2-Clause", "idna": "BSD-3-Clause",
     "caniuse-lite": "CC-BY-4.0: browser support data, attribution in THIRD_PARTY notices",

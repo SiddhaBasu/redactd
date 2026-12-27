@@ -59,6 +59,20 @@ NONPERSONAL_DATE_PATTERN = (
     r"|(?:q[1-4]|h[12])"
     r"|(?:annual(?:ly)?|quarterly|monthly|weekly|daily|year[- ]end|month[- ]end|quarter[- ]end|ytd|year[- ]to[- ]date)")
 
+# ---- Plausibility of findings that only a model made (no rule agrees). Case-insensitive (ASCII); the same strings
+# drive apps/web/lib/redact.ts.
+# A model-only DATE must contain a digit, a month or weekday name, or a time-of-day word; "IN WITNESS WHEREOF",
+# "Timestamp", "month", "date first above written" are not dates.
+DATE_CUE_PATTERN = (
+    r"\d|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august"
+    r"|september|october|november|december|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday"
+    r"|friday|saturday|sunday|morning|afternoon|evening|night|noon|midnight|o'clock|quarter to|quarter past|half past"
+    r"|yesterday|today|tomorrow|tonight|christmas|easter|thanksgiving|birthday|mm|dd|yy|yyyy)\b")   # format placeholders too
+# Model-only DATE spans that are just a length of time (full match): "30 days", "five years", "6 months".
+DURATION_PATTERN = (
+    r"(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|sixty|ninety)"
+    r"[ -](?:business |calendar |full |consecutive )?(?:day|week|month|year|quarter)s?")
+
 # Tokens never propagated as "part of a name" even when a model returns them inside a NAME span.
 NAME_PART_STOP = sorted({
     "the", "and", "of", "for", "mr", "mrs", "ms", "dr", "mx", "miss", "sir", "madam", "prof", "jr", "sr", "ii", "iii", "iv",
@@ -106,6 +120,16 @@ GLUE_PATTERN = r"(?<=\d)(?=[A-Z][a-z])|(?<=[a-z]{2})(?=\d{4})|(?<=\d{4})(?=[A-Z]
 # Generic words that are never personal data on their own: pronouns, contract roles and defined terms, field labels.
 # A finding whose whole (normalised) text is one of these is dropped unless the user added it. Built from general
 # knowledge plus the most frequent false positives on the DEV sets.
+# Field labels a model sometimes tags as SECRET ("Card CVV field"). A model-only SECRET that is one of these (or a
+# single letter) is a label, not a value. A closed list, not a shape: an all-caps surname fused to a tag
+# ("ORDCUSTPRICE/DMITRI") also looks like a label by shape alone, and dropping it leaked the name.
+SECRET_LABELS = sorted({
+    "cvv", "cvv2", "cvc", "cvc2", "cid", "csc", "pin", "otp", "tan", "bic", "swift", "swift bic", "swift code", "bic code",
+    "iban", "ssn", "sin", "nin", "ein", "tin", "itin", "vat", "aba", "sort code", "routing", "account", "acct", "card",
+    "password", "passcode", "pwd", "pass", "user", "username", "login", "token", "api key", "key", "secret", "code",
+    "id", "ref", "dob", "exp", "expiry", "mfa", "2fa", "puk", "mrn", "npi", "dea",
+})
+
 GENERIC_TERMS = sorted({
     # pronouns and determiners
     "i", "we", "you", "he", "she", "they", "it", "me", "us", "him", "her", "them", "my", "our", "your", "his", "their", "its", "ours", "yours",
@@ -132,5 +156,20 @@ GENERIC_TERMS = sorted({
     "expiration date", "collection date", "account", "account number", "routing number", "card number", "password", "username", "user name", "login",
     "pin", "id", "ssn", "tax", "tax id", "message", "subject", "signature", "title", "position", "occupation", "gender", "age", "nationality", "status",
     "amount", "balance", "total", "currency", "reference", "description", "notes", "comments", "utf-8", "true", "false", "yes", "no",
+    # field names and topics models tag as DEMOGRAPHIC / ORG / ADDRESS (frequent false positives on the dev sets)
+    "customer id", "employee id", "user account", "user accounts", "employment status", "employment", "job title", "education level",
+    "political view", "race ethnicity", "blood type", "biometric", "biometric data", "pii", "personal information", "confidential information",
+    "fpml", "property", "opinion", "investment", "investments", "investment team", "portfolio companies", "management team", "dedicated team",
+    "it support", "it support team", "customer support", "customer service", "support team", "quality management system",
+    "quality management systems", "employee well-being", "well-being", "dispute", "dispute resolution", "technology", "cookies", "duties",
+    "benefits", "compensation", "salary", "identification", "expertise", "experience", "skills", "experts", "community", "businesses",
+    "conflict of interest", "conflicts of interest", "dividend", "dividends", "license", "authorized personnel", "voting rights",
+    "retirement plan", "privacy policy", "code of ethics", "corporate governance guidelines",
+    "global", "jurisdiction", "national", "international", "digital", "local", "industry", "market", "markets", "domestic", "region",
+    "regions", "regional", "hub", "worldwide", "nationwide", "overseas", "headquarters",
+    # workplace tools, mail prefixes, currencies and team words (most frequent false positives on the work tune split).
+    # Not job titles: "Recruiter" or "Account Manager" next to a person is an occupation (indirect personal data).
+    "fwd", "fw", "onedrive", "sharepoint", "google drive", "dropbox", "slack", "teams", "microsoft teams", "zoom", "jira", "confluence",
+    "usd", "eur", "gbp", "new joiner", "new joiners", "new hire", "new hires", "payroll team", "on-call",
 })
 

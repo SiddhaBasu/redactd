@@ -23,6 +23,7 @@ import { Dialog, Progress, Segmented, Switch } from "../../components/ui";
 import { DOMAIN_IDS, PRESETS, parseTerms } from "../../lib/presets";
 
 const MAX_BYTES = 1_000_000;
+const NO_SPANS: ReviewSpan[] = [];
 const MODES: { id: DetectMode; name: string; note: string }[] = [
   { id: "rules", name: "Fast", note: "Pattern rules with checksums. Structured identifiers only." },
   { id: "standard", name: "Standard", note: "Rules plus a compact model: names, places, context." },
@@ -76,7 +77,7 @@ export default function RedactPage() {
 
   const style = styleOverride ?? styleFor(policy);
   const scanned = scan !== null && review.text === text;
-  const spans = scanned ? review.spans : [];
+  const spans = scanned ? review.spans : NO_SPANS;   // a stable empty list: a fresh [] each render re-ran the leak-check effect forever
 
   useEffect(() => { setPolicyState(loadPolicy()); }, []);
   useEffect(() => {
@@ -162,7 +163,7 @@ export default function RedactPage() {
 
   // leak check: every redacted value is searched for again in the output.
   useEffect(() => {
-    if (!result) { setLeaks([]); return; }
+    if (!result) { setLeaks((l) => (l && l.length === 0 ? l : [])); return; }
     let cancelled = false; setLeaks(null);
     // regions of the output the user chose to keep (rejected findings) are intentional, not leaks
     const kept: [number, number][] = []; let delta = 0, k = 0;

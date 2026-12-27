@@ -39,6 +39,8 @@ jobs:
         run: ruff check --select E9,F63,F7,F82 redactd apps/api bench scripts tests
       - name: Generated rule spec is current
         run: python -m redactd.rules --check
+      - name: Generated structure spec is current
+        run: python -m redactd.structure --check
       - name: Rule parity Python <-> TypeScript on every eval doc (A4) + ReDoS fuzz (E2)
         run: python -m pytest -q tests
       - name: API tests (privacy, SSE, Redis stores, API keys, formats, logs, migrations)
@@ -69,7 +71,7 @@ jobs:
       - name: Python deps
         if: steps.secret.outputs.ok == 'true'
         run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch==2.9.1" --index-url https://download.pytorch.org/whl/cpu
           pip install gliner onnxruntime tokenizers numpy cryptography
       - name: Fetch the shipped models
         if: steps.secret.outputs.ok == 'true'
@@ -77,13 +79,17 @@ jobs:
       - name: Runner CPU (int8 kernels differ between CPUs with and without VNNI)
         run: |
           grep -m1 "model name" /proc/cpuinfo
-          echo "VNNI: $(grep -o -w -m1 -E 'avx512_vnni|avx_vnni' /proc/cpuinfo || echo none)"
+          echo "VNNI: $(grep -o -w -m1 -E 'avx512_vnni|avx_vnni' /proc/cpuinfo | sort -u | paste -sd+ || echo none)"
       - name: Standard, every eval doc - leak check must be 0, recall within 0.5 points of bench/baseline.json
         if: steps.secret.outputs.ok == 'true'
         run: python bench/gate.py --mode standard
       - name: Thorough, 50 docs per set - same gate
-        if: steps.secret.outputs.ok == 'true'
+        if: always() && steps.secret.outputs.ok == 'true'
         run: python bench/gate.py --mode thorough --limit 50
+      - name: Keep the gate reports (metrics only, no document text) for baseline refreshes
+        if: always() && steps.secret.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: gate-reports, path: "bench/out/report_gate_*.json", if-no-files-found: ignore, retention-days: 14 }
 
   e2e-preview:
     # Runs against the Vercel preview once it is deployed. Needs PREVIEW_API_URL to be reachable from the preview.
