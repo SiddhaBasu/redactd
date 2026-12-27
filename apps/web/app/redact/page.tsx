@@ -20,6 +20,7 @@ import { Sidebar } from "../../components/Sidebar";
 import type { Where } from "../../components/DataPanel";
 import { ShortcutOverlay } from "../../components/Shortcuts";
 import { Dialog, Progress, Segmented, Switch } from "../../components/ui";
+import { PageHeader } from "../../components/Site";
 import { DOMAIN_IDS, PRESETS, parseTerms } from "../../lib/presets";
 
 const MAX_BYTES = 1_000_000;
@@ -401,11 +402,10 @@ export default function RedactPage() {
 
   // ================================================================== layout (minimal; options and review tools in side drawers)
   return (
+    <>
+    <PageHeader eyebrow="Workspace" title="Redact">Find and remove personal data from text, email, Word, PDF and Outlook files. Up to 1 MB.</PageHeader>
+    <div className="container-x py-6 sm:py-8">
     <div className="mx-auto max-w-4xl space-y-4">
-      <div className="flex items-baseline gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Redact</h1>
-        <p className="text-sm muted">Find and remove personal data. Up to 1 MB.</p>
-      </div>
       {announcer}
       <section className="space-y-3" aria-labelledby="h-input">
         <h2 id="h-input" className="sr-only">Add a document</h2>
@@ -477,5 +477,7 @@ export default function RedactPage() {
       )}
       {shortcuts}
     </div>
+    </div>
+    </>
   );
 }

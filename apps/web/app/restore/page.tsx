@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { restore } from "../../lib/redact";
 import { isSealedVault, openVault, type SealedVault } from "../../lib/vault";
+import { PageHeader } from "../../components/Site";
 
 export default function RestorePage() {
   const [text, setText] = useState("");
@@ -42,11 +43,10 @@ export default function RestorePage() {
   }
 
   return (
-    <div className="max-w-3xl space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Restore original values</h1>
-        <p className="text-sm muted">Put the originals back into any text that still contains placeholders like [NAME_1]: the redacted file itself, or something written from it. Everything on this page happens in your browser.</p>
-      </div>
+    <>
+    <PageHeader eyebrow="Workspace" title="Restore original values">Put the originals back into any text that still contains placeholders like [NAME_1]: the redacted file itself, or something written from it. Everything on this page happens in your browser.</PageHeader>
+    <div className="container-x py-6 sm:py-8">
+    <div className="mx-auto max-w-3xl space-y-5">
       <section className="card space-y-4 p-4 sm:p-5" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}
         style={dragging ? { borderColor: "var(--accent)", background: "var(--accent-soft)" } : undefined} aria-label="Restore">
         <ol className="space-y-4">
@@ -90,5 +90,7 @@ export default function RestorePage() {
         </section>
       )}
     </div>
+    </div>
+    </>
   );
 }
