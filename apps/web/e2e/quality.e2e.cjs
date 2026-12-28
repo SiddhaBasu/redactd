@@ -42,6 +42,7 @@ async function axe(p, label) {
     await p.getByTestId("viewer").focus(); await p.keyboard.press("j"); await p.keyboard.press("x");
     violations.push(...await axe(p, `/redact review ${tag}`));
     await panel(/^Findings/);
+    const list = p.getByRole("button", { name: "Findings list" }); if (await list.isVisible()) await list.click(); else await panel(/^Findings/);
     for (const t of ["Categories", /Needs review/, "Values"]) { await p.getByRole("tab", { name: t }).click(); violations.push(...await axe(p, `/redact findings panel ${t} ${tag}`)); }
     await panel("Text"); await p.getByRole("button", { name: /More$/ }).click(); violations.push(...await axe(p, `/redact export more ${tag}`));
     await p.getByTestId("viewer").focus(); await p.keyboard.press("d"); violations.push(...await axe(p, `/redact diff ${tag}`)); await p.keyboard.press("d");

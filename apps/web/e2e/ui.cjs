@@ -1,5 +1,5 @@
 // Shared helpers for the e2e scripts: settings are in the left panel, export extras under "More".
-const scanButton = (p) => p.locator("button.btn-primary").filter({ hasText: /^(Redact|Redact again|Scanning…)$/ }).first();
+const scanButton = (p) => p.getByTestId("scan");
 
 async function loadSample(p) {
   const scan = scanButton(p);

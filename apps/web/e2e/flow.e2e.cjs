@@ -58,7 +58,8 @@ const MODEL_ONLY = ["Priya", "Raman", "Okafor", "Boise"];   // names and places 
   await p.keyboard.press("u"); assert.ok(/recall/i.test(await output()), "search-and-redact is one undo step");
   await p.keyboard.press("?"); await p.getByRole("dialog", { name: "Keyboard shortcuts" }).waitFor();
   await p.keyboard.press("Escape"); await p.getByRole("dialog").waitFor({ state: "detached" });
-  await p.keyboard.press("d"); await p.getByText("Redacted output", { exact: true }).waitFor(); await p.keyboard.press("d");
+  await p.getByText("What they receive", { exact: true }).waitFor();   // side by side is the default on a wide screen
+  await p.keyboard.press("d"); await p.getByText("What they receive", { exact: true }).waitFor({ state: "detached" }); await p.keyboard.press("d");
   await p.getByRole("group", { name: "Show" }).getByRole("button", { name: "Redacted" }).click();
   assert.match(await p.getByTestId("viewer").innerText(), /\[[A-Z_]+_1\]/, "Redacted view shows placeholders");
   await p.getByRole("group", { name: "Show" }).getByRole("button", { name: "Original" }).click();
