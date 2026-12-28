@@ -11,8 +11,7 @@ Follow-up with Dr. Amit Shah (NPI 1234567893).`;
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
   await p.goto(`${BASE}/redact`, { waitUntil: "networkidle" });
   for (let i = 0; i < 20; i++) { await p.locator("#doc").fill(NOTE); if (await scanButton(p).isEnabled()) break; await p.waitForTimeout(300); }
-  await p.getByRole("button", { name: /Options/ }).click();
-  const d = p.getByRole("dialog", { name: "Options" });
+  const d = p.getByRole("region", { name: "Document settings" });
   await d.getByRole("group", { name: "Document type" }).getByRole("button", { name: "Medical" }).click();
   await p.screenshot({ path: "../../docs/screenshots/11-medical-options-1280-light.png" });
   await p.keyboard.press("Escape");
