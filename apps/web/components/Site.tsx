@@ -5,21 +5,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ThemeToggle } from "./ui";
 
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="rd-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="var(--accent)" /><stop offset="1" stopColor="var(--accent-2)" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="url(#rd-g)" />
-      <rect x="7" y="9" width="11" height="3.2" rx="1.6" fill="#fff" />
-      <rect x="7" y="14.4" width="18" height="3.2" rx="1.6" fill="#fff" opacity=".55" />
-      <rect x="7" y="19.8" width="8" height="3.2" rx="1.6" fill="#fff" />
-      <rect x="17" y="19.8" width="8" height="3.2" rx="1.6" fill="#fff" opacity=".55" />
+      <rect width="32" height="32" rx="5" fill="var(--highlight)" />
+      <rect x="7" y="9" width="11" height="3.2" rx="1.6" fill="var(--brand)" />
+      <rect x="7" y="14.4" width="18" height="3.2" rx="1.6" fill="var(--brand)" opacity=".55" />
+      <rect x="7" y="19.8" width="8" height="3.2" rx="1.6" fill="var(--brand)" />
+      <rect x="17" y="19.8" width="8" height="3.2" rx="1.6" fill="var(--brand)" opacity=".55" />
     </svg>
   );
 }
@@ -49,8 +43,7 @@ export function SiteHeader() {
           <Link href="/#faq" className="nav-link">FAQ</Link>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <ThemeToggle />
-          <Link href="/redact" className="btn btn-primary hidden sm:inline-flex">Open redactd</Link>
+          {path !== "/redact" && <Link href="/redact" className="btn btn-primary hidden sm:inline-flex">Open redactd</Link>}
           <button type="button" className="btn btn-ghost md:hidden" aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((v) => !v)}>
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               {open ? <path d="M5 5l10 10M15 5L5 15" /> : <path d="M3 6h14M3 10h14M3 14h14" />}
@@ -74,7 +67,7 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   const cols: [string, [string, string][]][] = [
-    ["Product", [["/redact", "Redact a document"], ["/restore", "Restore originals"], ["/#modes", "Detection modes"]]],
+    ["Product", [["/redact", "Redact a document"], ["/restore", "Restore originals"], ["/#accuracy", "Accuracy"]]],
     ["Trust", [["/privacy", "Data policy"], ["/#privacy", "Where your data goes"], ["/#faq", "FAQ"]]],
   ];
   return (

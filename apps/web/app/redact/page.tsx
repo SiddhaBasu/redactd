@@ -11,7 +11,7 @@ import { detectOnServer, extractOnServer, serverHealth } from "../../lib/api";
 import { DEFAULT_POLICY, loadPolicy, optionsFor, presetById, savePolicy, styleFor, type UserPolicy } from "../../lib/presets";
 import { emptyReview, rejectedKeys, reviewReducer, searchSpans, valueOf } from "../../lib/review";
 import { baseName, buildReport, redactedName, reportMarkdown } from "../../lib/report";
-import { SAMPLE_NAME, SAMPLE_TEXT } from "../../lib/sample";
+import { EXAMPLES, SAMPLE_NAME, SAMPLE_TEXT } from "../../lib/sample";
 import { RULES_VERSION } from "../../lib/rules";
 import { hasModel, modelMegabytes } from "../../lib/models";
 import type { DetectMode, OutputStyle, PiiType, ReviewSpan, Span, WorkerResponse } from "../../lib/types";
@@ -297,8 +297,13 @@ export default function RedactPage() {
         </select>
         <p className="text-xs muted">{presetById(policy.presetId).summary}</p>
       </div>
-      <Switch checked={policy.keepLast4} onChange={(v) => setPolicy({ ...policy, keepLast4: v })} label="Keep last 4 digits" />
-      {sensitivity}
+      <details className="rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
+        <summary className="cursor-pointer font-semibold">Fine-tune</summary>
+        <div className="mt-3 space-y-3">
+          <Switch checked={policy.keepLast4} onChange={(v) => setPolicy({ ...policy, keepLast4: v })} label="Keep last 4 digits" />
+          {sensitivity}
+        </div>
+      </details>
       <p className="text-xs muted">Your policy, terms, review decisions, output and restore key stay in this browser. <a href="/privacy" className="link">Data policy</a></p>
     </div>
   );
@@ -426,7 +431,7 @@ export default function RedactPage() {
 
         <section className="ws-main min-w-0 space-y-2" aria-label="Document" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
           onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) onFile(f); }}>
-          <div className="card flex flex-wrap items-center gap-2 p-2" role="toolbar" aria-label="Document tools">
+          <div className="ws-toolbar card flex flex-wrap items-center gap-2 p-2" role="toolbar" aria-label="Document tools">
             {fileInput}
             {!text && <button type="button" className="btn btn-sm" onClick={() => resetDoc(SAMPLE_TEXT, SAMPLE_NAME)}>Try a sample</button>}
             <fieldset disabled={!reviewing} className="ml-auto flex min-w-0 flex-wrap items-center gap-2 disabled:opacity-50">
@@ -434,12 +439,18 @@ export default function RedactPage() {
               <Segmented label="Show" value={view} onChange={setView} options={[{ id: "review", label: "Original" }, { id: "output", label: "Redacted" }, { id: "diff", label: "Side by side" }]} />
               <button type="button" className="btn btn-sm" onClick={openSearch}>Find &amp; redact</button>
             </fieldset>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts">?</button>
+            <button type="button" className="ws-help btn btn-ghost btn-sm" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts">?</button>
           </div>
           {reviewing && (
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold">{accepted.length} of {spans.length} found items redacted</h2>
               <span className="sr-only" data-testid="summary">{accepted.length} of {spans.length} findings will be redacted</span>
+            </div>
+          )}
+          {!text && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="muted">Or start from an example:</span>
+              {EXAMPLES.map((x) => <button key={x.name} type="button" className="btn btn-sm" onClick={() => resetDoc(x.text, x.name)}>{x.label}</button>)}
             </div>
           )}
           {reviewing && searchForm}

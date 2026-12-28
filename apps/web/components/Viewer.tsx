@@ -31,6 +31,8 @@ function useCharWidth(): [React.RefObject<HTMLSpanElement | null>, number] {
     const measure = () => { const el = ref.current; if (el) { const cw = el.getBoundingClientRect().width / 40; if (cw > 2) setW(cw); } };
     measure();
     document.fonts?.ready.then(measure).catch(() => {});
+    document.fonts?.addEventListener("loadingdone", measure);   // the mono web font may arrive after first paint
+    return () => document.fonts?.removeEventListener("loadingdone", measure);
   }, []);
   return [ref, w];
 }
