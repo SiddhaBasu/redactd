@@ -108,6 +108,14 @@ html { scroll-behavior: smooth; }
   .faq summary::-webkit-details-marker { display: none; }
   .faq summary::after { content: "+"; font-weight: 400; font-size: 1.25rem; line-height: 1; color: var(--muted); }
   .faq details[open] summary::after { content: "–"; }
+  /* three-panel workspace (wide screens, after a scan) */
+  .workspace-app { display: grid; gap: 1rem; align-items: start; grid-template-columns: 20rem minmax(0, 1fr) 20rem; grid-template-rows: auto 1fr; grid-template-areas: "input review panel" "export review panel"; }
+  .wa-input { grid-area: input; }
+  .wa-review { grid-area: review; }
+  .wa-export { grid-area: export; }
+  .wa-panel { grid-area: panel; position: sticky; top: 5rem; height: calc(100vh - 6rem); min-height: 420px; }
+  .workspace-app .wa-export .seg { flex-wrap: wrap; }
+  .workspace-app .wa-export input[type="password"], .workspace-app .wa-export .sm\:w-72 { width: 100%; }
   .page-head { border-bottom: 1px solid var(--border); background: linear-gradient(180deg, var(--surface), var(--bg)); }
   .muted { color: var(--muted); }
   .mono { font-family: var(--font-mono); }
