@@ -16,6 +16,8 @@ async function setOptions(p, opts) {
   if (opts.where) await d.getByRole("group", { name: "Where to process" }).getByRole("button", { name: opts.where === "device" ? "This device" : "Our server" }).click();
   if (opts.preset) await d.locator("#preset").selectOption(opts.preset);
   if (opts.keepLast4 !== undefined) {
+    const fine = d.locator("summary", { hasText: "Fine-tune" });
+    if (!(await fine.evaluate((e) => e.parentElement.open))) await fine.click();
     const sw = d.getByRole("switch", { name: "Keep last 4 digits" });
     if ((await sw.getAttribute("aria-checked")) !== String(opts.keepLast4)) await sw.click();
   }

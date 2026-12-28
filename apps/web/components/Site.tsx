@@ -10,16 +10,11 @@ import { ThemeToggle } from "./ui";
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="rd-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="var(--accent)" /><stop offset="1" stopColor="var(--accent-2)" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="url(#rd-g)" />
-      <rect x="7" y="9" width="11" height="3.2" rx="1.6" fill="#fff" />
-      <rect x="7" y="14.4" width="18" height="3.2" rx="1.6" fill="#fff" opacity=".55" />
-      <rect x="7" y="19.8" width="8" height="3.2" rx="1.6" fill="#fff" />
-      <rect x="17" y="19.8" width="8" height="3.2" rx="1.6" fill="#fff" opacity=".55" />
+      <rect width="32" height="32" rx="5" fill="var(--fg)" />
+      <rect x="7" y="9" width="11" height="3.2" rx="1.6" fill="var(--bg)" />
+      <rect x="7" y="14.4" width="18" height="3.2" rx="1.6" fill="var(--bg)" opacity=".55" />
+      <rect x="7" y="19.8" width="8" height="3.2" rx="1.6" fill="var(--bg)" />
+      <rect x="17" y="19.8" width="8" height="3.2" rx="1.6" fill="var(--bg)" opacity=".55" />
     </svg>
   );
 }
@@ -50,7 +45,7 @@ export function SiteHeader() {
         </div>
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
-          <Link href="/redact" className="btn btn-primary hidden sm:inline-flex">Open redactd</Link>
+          {path !== "/redact" && <Link href="/redact" className="btn btn-primary hidden sm:inline-flex">Open redactd</Link>}
           <button type="button" className="btn btn-ghost md:hidden" aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((v) => !v)}>
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               {open ? <path d="M5 5l10 10M15 5L5 15" /> : <path d="M3 6h14M3 10h14M3 14h14" />}
