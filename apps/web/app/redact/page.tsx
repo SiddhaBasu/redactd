@@ -3,7 +3,7 @@
 // Detection returns raw findings (from the API or the on-device worker); the policy is always applied here in the
 // browser by lib/redact.ts finalize(), so presets, custom terms and the allow-list never leave the device and can
 // be changed after a scan without sending the document again.
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DOMAINS, TYPE_INFO, TYPES } from "../../lib/labels";
 import { finalize, leakCheck, render, replacementsFor } from "../../lib/redact";
 import { sealVault, passwordStrength } from "../../lib/vault";
@@ -19,8 +19,7 @@ import { Viewer, type ViewerHandle } from "../../components/Viewer";
 import { Sidebar } from "../../components/Sidebar";
 import type { Where } from "../../components/DataPanel";
 import { ShortcutOverlay } from "../../components/Shortcuts";
-import { Dialog, Progress, Segmented, Switch } from "../../components/ui";
-import { PageHeader } from "../../components/Site";
+import { Progress, Segmented, Switch } from "../../components/ui";
 import { DOMAIN_IDS, PRESETS, parseTerms } from "../../lib/presets";
 
 const MAX_BYTES = 1_000_000;
@@ -45,7 +44,8 @@ export default function RedactPage() {
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState("document.txt");
   const [mode, setMode] = useState<DetectMode>("standard");   // Standard meets the latency target; Thorough is opt-in
-  const [showOptions, setShowOptions] = useState(false), [showDetails, setShowDetails] = useState(false), [showMore, setShowMore] = useState(false);
+  const [showMore, setShowMore] = useState(false), [loaded, setLoaded] = useState(false);
+  const [tab, setTab] = useState<"settings" | "text" | "findings">("text");   // which panel narrow screens show
   const [where, setWhere] = useState<Where>("server");
   const [policy, setPolicyState] = useState<UserPolicy>(DEFAULT_POLICY);
   const [serverUp, setServerUp] = useState<boolean | null>(null);
@@ -78,17 +78,9 @@ export default function RedactPage() {
 
   const style = styleOverride ?? styleFor(policy);
   const scanned = scan !== null && review.text === text;
-  // Wide screens get the three-panel app layout after a scan: document and export | text | findings.
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const q = window.matchMedia("(min-width: 1360px)"), on = () => setWide(q.matches);
-    on(); q.addEventListener("change", on);
-    return () => q.removeEventListener("change", on);
-  }, []);
-  const appMode = wide && scanned && !editing;
   const spans = scanned ? review.spans : NO_SPANS;   // a stable empty list: a fresh [] each render re-ran the leak-check effect forever
 
-  useEffect(() => { setPolicyState(loadPolicy()); }, []);
+  useEffect(() => { setPolicyState(loadPolicy()); setLoaded(true); }, []);
   useEffect(() => {
     const ping = () => serverHealth().then((h) => setServerUp(!!h));
     ping(); setOnline(navigator.onLine);
@@ -109,7 +101,7 @@ export default function RedactPage() {
   }, [scan, review, text, apply]);
 
   // ---- loading a document
-  const resetDoc = (t: string, name: string) => { setText(t); setFileName(name); setScan(null); setError(null); setAttach(null); setView("review"); };
+  const resetDoc = (t: string, name: string) => { setText(t); setFileName(name); setScan(null); setEditing(false); setError(null); setAttach(null); setView("review"); };
   async function onFile(f: File, includeAttachments = false) {
     setError(null);
     try {
@@ -137,7 +129,7 @@ export default function RedactPage() {
     const doc = text, t0 = performance.now(), opts = optionsFor(policy);
     const done = (raw: Span[], versions: Record<string, string>) => {
       setScan({ raw, ms: performance.now() - t0, versions: { ...versions, "rules (browser)": RULES_VERSION }, where, mode, domain: policy.domain });
-      apply(raw, doc, policy); setProgress(null); setEditing(false);
+      apply(raw, doc, policy); setProgress(null); setEditing(false); setTab("text");
       setAnnounce("Scan complete. Review the findings."); setTimeout(() => viewer.current?.focus(), 50);
     };
     setProgress({ stage: where === "server" ? "Sending" : "Starting", pct: 1 });
@@ -248,30 +240,20 @@ export default function RedactPage() {
   const leakFail = !!leaks?.length;
 
   // ================================================================== building blocks
-  const dropZone = (
-    <div onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
-      onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) onFile(f); }}
-      className="rounded-xl border-2 border-dashed p-3 sm:p-4"
-      style={{ borderColor: dragging ? "var(--accent)" : "var(--border-strong)", background: dragging ? "var(--accent-soft)" : undefined }}>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="btn cursor-pointer">
-          Open file
-          <input type="file" className="sr-only" accept=".txt,.md,.csv,.tsv,.json,.jsonl,.log,.eml,.xml,.yaml,.yml,.html,.docx,.pdf,.msg,text/*"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
-        </label>
-        <span className="text-sm muted">or drop or paste</span>
-        {!text && <button type="button" className="btn btn-sm sm:ml-auto" onClick={() => resetDoc(SAMPLE_TEXT, SAMPLE_NAME)}>Try a sample</button>}
-        {text && <span className="text-sm sm:ml-auto"><span className="font-medium">{fileName}</span> <span className="muted">· {text.length.toLocaleString("en")} characters</span>{" "}
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => resetDoc("", "document.txt")}>Clear</button></span>}
-      </div>
-      {text.length > 100_000
-        ? <pre className="mono mt-3 max-h-40 overflow-hidden rounded p-2 text-xs muted" style={{ background: "var(--surface-2)" }} aria-label="Start of the document">{text.slice(0, 1500)}…</pre>
-        : <>
-            <label htmlFor="doc" className="sr-only">Document text</label>
-            <textarea id="doc" className="input mono mt-3 h-56" placeholder="Paste an email, contract, clinical note, statement, chat log, ticket…" value={text} spellCheck={false}
-              onChange={(e) => { setText(e.target.value.slice(0, MAX_BYTES)); setScan(null); }} />
-          </>}
-    </div>
+  const reviewing = scanned && !editing;   // the middle panel shows the findings view; otherwise the text editor
+  const editorEl = text.length > 100_000
+    ? <pre className="mono ws-fill overflow-auto rounded-lg border p-3 text-xs muted" style={{ borderColor: "var(--border)", background: "var(--surface)" }} aria-label="Start of the document">{text.slice(0, 20_000)}…</pre>
+    : <>
+        <label htmlFor="doc" className="sr-only">Document text</label>
+        <textarea id="doc" className="input mono ws-fill" placeholder="Drop a file here, or paste an email, contract, payroll record, statement, clinical note, chat log…" value={text} spellCheck={false}
+          onChange={(e) => { setText(e.target.value.slice(0, MAX_BYTES)); setScan(null); }} />
+      </>;
+  const fileInput = (
+    <label className="btn btn-sm cursor-pointer">
+      Open file
+      <input type="file" className="sr-only" accept=".txt,.md,.csv,.tsv,.json,.jsonl,.log,.eml,.xml,.yaml,.yml,.html,.docx,.pdf,.msg,text/*"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
+    </label>
   );
   const attachAlert = attach && (
     <div className="alert alert-info flex flex-wrap items-center gap-3" role="status">
@@ -294,46 +276,49 @@ export default function RedactPage() {
     <button type="button" className="btn btn-primary" disabled={!text.trim() || !!progress} onClick={runScan}>{progress ? "Scanning…" : label ?? (scanned ? "Scan again" : "Scan for sensitive data")}</button>
   );
   const status = (<>{progress && <Progress pct={progress.pct} stage={progress.stage} onCancel={cancel} />}{error && <p className="alert alert-danger" role="alert">{error}</p>}</>);
-  // compact option controls (layouts a, b, c)
-  const compactOptions = (
-    <div className="space-y-4 text-sm">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="w-24 font-semibold">Document</span>
-        <Segmented label="Document type" value={policy.domain} onChange={(d) => setPolicy({ ...policy, domain: d })} options={DOMAIN_IDS.map((d) => ({ id: d, label: DOMAINS[d].name }))} />
-        <span className="text-xs muted">{DOMAINS[policy.domain].description}{policy.domain !== "general" && mode === "rules" ? " (needs Standard or Thorough)" : ""}</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="w-24 font-semibold">Detection</span>
-        <Segmented label="Detection mode" value={mode} onChange={setMode} options={MODES.map((m) => ({ id: m.id, label: m.name }))} />
-        <span className="text-xs muted">{MODES.find((m) => m.id === mode)?.note}</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="w-24 font-semibold">Runs on</span>
-        <Segmented label="Where to process" value={where} onChange={setWhere} options={[{ id: "server", label: "Our server" }, { id: "device", label: "This device" }]} />
-        <span className="text-xs muted">{where === "server" ? "In memory, never stored or logged." : `Never leaves this tab. ${modelMb ? `One-time ${modelMb} MB download.` : ""}`}</span>
-      </div>
+  const field = (label: string, control: ReactNode, note?: ReactNode) => (
+    <div className="space-y-1.5"><div className="text-xs font-semibold uppercase tracking-wide muted">{label}</div>{control}{note && <p className="text-xs muted">{note}</p>}</div>
+  );
+  const settings = (
+    <div className="ws-settings space-y-4 text-sm">
+      {field("Document type", <Segmented label="Document type" value={policy.domain} onChange={(d) => setPolicy({ ...policy, domain: d })} options={DOMAIN_IDS.map((d) => ({ id: d, label: DOMAINS[d].name }))} />,
+        `${DOMAINS[policy.domain].description}${policy.domain !== "general" && mode === "rules" ? " (needs Standard or Thorough)" : ""}`)}
+      {field("Detection", <Segmented label="Detection mode" value={mode} onChange={setMode} options={MODES.map((m) => ({ id: m.id, label: m.name }))} />, MODES.find((m) => m.id === mode)?.note)}
+      {field("Runs on", <Segmented label="Where to process" value={where} onChange={setWhere} options={[{ id: "server", label: "Our server" }, { id: "device", label: "This device" }]} />,
+        where === "server" ? "In memory, never stored or logged." : `Never leaves this tab. ${modelMb ? `One-time ${modelMb} MB download.` : ""}`)}
       {!online && <p className="alert alert-warn text-xs" role="status">You are offline. On-device processing still works if its model was downloaded before.</p>}
       {online && where === "server" && serverUp === false && (
         <p className="alert alert-warn text-xs" role="status">The redactd server is not reachable right now. <button type="button" className="link" onClick={() => setWhere("device")}>Process on this device instead</button>.</p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="preset" className="w-24 font-semibold">Policy</label>
-        <select id="preset" className="input w-auto" value={policy.presetId} onChange={(e) => setPolicy({ ...policy, presetId: e.target.value })}>
+      <div className="space-y-1.5">
+        <label htmlFor="preset" className="block text-xs font-semibold uppercase tracking-wide muted">Policy</label>
+        <select id="preset" className="input" value={policy.presetId} onChange={(e) => setPolicy({ ...policy, presetId: e.target.value })}>
           {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <span className="text-xs muted">{presetById(policy.presetId).summary}</span>
+        <p className="text-xs muted">{presetById(policy.presetId).summary}</p>
       </div>
       <Switch checked={policy.keepLast4} onChange={(v) => setPolicy({ ...policy, keepLast4: v })} label="Keep last 4 digits" />
-      <details className="rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
-        <summary className="cursor-pointer font-semibold">Always / never redact these terms</summary>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div><label className="label" htmlFor="ct">Always redact</label><textarea id="ct" className="input mono h-20" defaultValue={policy.customTerms.join("\n")} onChange={(e) => setPolicy({ ...policy, customTerms: parseTerms(e.target.value) })} /></div>
-          <div><label className="label" htmlFor="at">Never redact</label><textarea id="at" className="input mono h-20" defaultValue={policy.allowTerms.join("\n")} onChange={(e) => setPolicy({ ...policy, allowTerms: parseTerms(e.target.value) })} /></div>
-        </div>
-        <p className="mt-2 text-xs muted">Stored in this browser only; never sent to our servers.</p>
-      </details>
       {sensitivity}
       <p className="text-xs muted">Your policy, terms, review decisions, output and restore key stay in this browser. <a href="/privacy" className="link">Data policy</a></p>
+    </div>
+  );
+  const termLists = (
+    <details className="rounded-lg border p-3 text-sm" style={{ borderColor: "var(--border)" }}>
+      <summary className="cursor-pointer font-semibold">Always / never redact these terms</summary>
+      <div className="mt-3 space-y-3">
+        <div><label className="label" htmlFor="ct">Always redact</label><textarea id="ct" key={`ct-${loaded}`} className="input mono h-20" placeholder="Project names, client names… one per line" defaultValue={policy.customTerms.join("\n")} onChange={(e) => setPolicy({ ...policy, customTerms: parseTerms(e.target.value) })} /></div>
+        <div><label className="label" htmlFor="at">Never redact</label><textarea id="at" key={`at-${loaded}`} className="input mono h-20" placeholder="Your company name…" defaultValue={policy.allowTerms.join("\n")} onChange={(e) => setPolicy({ ...policy, allowTerms: parseTerms(e.target.value) })} /></div>
+      </div>
+      <p className="mt-2 text-xs muted">Stored in this browser only; never sent to our servers.</p>
+    </details>
+  );
+  const lookFor = (
+    <div className="card space-y-3 p-4 text-sm">
+      <h2 className="font-semibold">What gets found</h2>
+      <p className="text-xs muted">Scan a document and every finding is listed here for review.</p>
+      <ul className="space-y-1.5">
+        {TYPES.map((t) => <li key={t} className={`t-${TYPE_INFO[t].token} flex items-center gap-2`}><span className="swatch" aria-hidden="true" />{TYPE_INFO[t].label}</li>)}
+      </ul>
     </div>
   );
   const optionsSummary = `${policy.domain !== "general" ? DOMAINS[policy.domain].name + " · " : ""}${MODES.find((m) => m.id === mode)?.name} · ${where === "server" ? "our server" : "this device"} · ${presetById(policy.presetId).name}${policy.keepLast4 ? " · last 4 kept" : ""}`;
@@ -359,12 +344,12 @@ export default function RedactPage() {
         {TYPES.map((t) => <option key={t} value={t}>{TYPE_INFO[t].label}</option>)}
       </select>
       <button type="button" className="btn btn-sm" onClick={addSelection}>Redact selection</button>
-      {search === null ? <button type="button" className="btn btn-sm" onClick={openSearch}>Search and redact <span className="kbd">/</span></button> : searchForm}
+      {search === null && <button type="button" className="btn btn-sm" onClick={openSearch}>Search and redact <span className="kbd">/</span></button>}
     </div>
   );
   const viewerEl = (
     <Viewer ref={viewer} text={text} spans={spans} focus={review.focus} mode={view} replacements={replacements} hidden={hidden} dim={dimFn}
-      height={appMode ? "max(420px, calc(100vh - 15rem))" : undefined}
+      height="var(--ws-body)"
       onFocus={(id) => dispatch({ type: "focus", id })} onToggle={(id) => dispatch({ type: "toggle", id })} onToggleValue={(id) => dispatch({ type: "toggleValue", id })}
       onRetype={(id, t) => dispatch({ type: "retype", id, piiType: t })} onRemove={(id) => dispatch({ type: "remove", id })}
       sameValueCount={(id) => (spans[id] ? sameCount.get(valueOf({ text }, spans[id])) ?? 1 : 1)} />
@@ -409,93 +394,93 @@ export default function RedactPage() {
   const announcer = <p className="sr-only" role="status" aria-live="polite">{announce}</p>;
   const shortcuts = help && <ShortcutOverlay onClose={() => setHelp(false)} />;
 
-  // ================================================================== layout (minimal; options and review tools in side drawers)
+  // ================================================================== layout: settings | text | findings (tabs when narrow)
   return (
     <>
-    {appMode
-      ? <h1 className="sr-only">Redact</h1>
-      : <PageHeader eyebrow="Workspace" title="Redact">Find and remove personal data from text, email, Word, PDF and Outlook files. Up to 1 MB.</PageHeader>}
-    <div className={appMode ? "w-full px-4 py-4" : "container-x py-6 sm:py-8"}>
-    <div className={appMode ? "workspace-app" : "mx-auto max-w-4xl space-y-4"}>
+      <h1 className="sr-only">Redact</h1>
       {announcer}
-      <section className={appMode ? "wa-input card space-y-3 p-3" : "space-y-3"} aria-labelledby="h-input">
-        <h2 id="h-input" className="sr-only">Add a document</h2>
-        {scanned && !editing
-          ? <div className="card flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm" data-testid="doc-bar">
-              <span className="font-medium">{fileName}</span>
-              <span className="muted">· {text.length.toLocaleString("en")} characters</span>
-              <span className="ml-auto flex gap-1">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>Edit text</button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { resetDoc("", "document.txt"); setEditing(false); }}>New document</button>
-              </span>
-            </div>
-          : dropZone}
-        {attachAlert}
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className="btn btn-ghost btn-sm" aria-expanded={showOptions} onClick={() => setShowOptions((v) => !v)}>
-            <span aria-hidden="true">⚙</span> Options
-          </button>
-          <span className="text-xs muted">{optionsSummary}</span>
-          {scan && scan.domain !== policy.domain && <span className="badge badge-warn" role="status">Document type changed: press Redact again to apply it</span>}
-          <span className="ml-auto">{scanButton(scanned ? "Redact again" : "Redact")}</span>
-        </div>
-        {status}
-      </section>
+      <div className="ws-tabs" role="group" aria-label="Panels">
+        {([["settings", "Settings"], ["text", "Text"], ["findings", scanned ? `Findings (${spans.length})` : "Findings"]] as const).map(([id, label]) => (
+          <button key={id} type="button" className="nav-link" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+        ))}
+      </div>
+      <div className="workspace" data-tab={tab}>
+        <section className="ws-left card space-y-4 p-4" aria-label="Document settings">
+          <div data-testid={reviewing ? "doc-bar" : undefined} className="space-y-1 border-b pb-3 text-sm" style={{ borderColor: "var(--border)" }}>
+            <div className="text-xs font-semibold uppercase tracking-wide muted">Document</div>
+            {text
+              ? <>
+                  <div className="break-words font-medium">{fileName}</div>
+                  <div className="muted text-xs">{text.length.toLocaleString("en")} characters · up to 1 MB</div>
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {reviewing && <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Edit text</button>}
+                    {scanned && editing && <button type="button" className="btn btn-sm" onClick={() => setEditing(false)}>Back to review</button>}
+                    <button type="button" className="btn btn-sm" onClick={() => resetDoc("", "document.txt")}>New document</button>
+                  </div>
+                </>
+              : <p className="muted text-xs">Text, CSV, JSON, XML, email, Word, PDF or Outlook. Up to 1 MB.</p>}
+          </div>
+          {settings}
+          {termLists}
+        </section>
 
-      {scanned && (
-        <section aria-labelledby="h-review" className="wa-review min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 id="h-review" className="text-base font-semibold">{accepted.length} of {spans.length} found items redacted</h2>
-            <span className="sr-only" data-testid="summary">{accepted.length} of {spans.length} findings will be redacted</span>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+        <section className="ws-main min-w-0 space-y-2" aria-label="Document" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) onFile(f); }}>
+          <div className="card flex flex-wrap items-center gap-2 p-2" role="toolbar" aria-label="Document tools">
+            {fileInput}
+            {!text && <button type="button" className="btn btn-sm" onClick={() => resetDoc(SAMPLE_TEXT, SAMPLE_NAME)}>Try a sample</button>}
+            <fieldset disabled={!reviewing} className="ml-auto flex min-w-0 flex-wrap items-center gap-2 disabled:opacity-50">
               <button type="button" className="btn btn-sm" onClick={() => dispatch({ type: "undo" })} disabled={!review.past.length}>Undo</button>
               <Segmented label="Show" value={view} onChange={setView} options={[{ id: "review", label: "Original" }, { id: "output", label: "Redacted" }, { id: "diff", label: "Side by side" }]} />
-              {search === null && <button type="button" className="btn btn-sm" onClick={openSearch}>Find &amp; redact</button>}
-              {!appMode && <button type="button" className="btn btn-sm" aria-pressed={showDetails} onClick={() => setShowDetails((v) => !v)}>Details</button>}
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts">?</button>
-            </div>
+              <button type="button" className="btn btn-sm" onClick={openSearch}>Find &amp; redact</button>
+            </fieldset>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts">?</button>
           </div>
-          {searchForm}
-          {diffHeader}
-          {viewerEl}
-        </section>
-      )}
-
-      {scanned && result && (
-        <section ref={exportRef} className="wa-export card space-y-3 p-4" aria-labelledby="h-export">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 id="h-export" className="sr-only">Export</h2>
-            {downloadBtn}{copyBtn}
-            <button type="button" className="btn btn-ghost btn-sm" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>{showMore ? "▾" : "▸"} More</button>
-            <span className="ml-auto">{leakBadge}</span>
-          </div>
-          {leakAlert}
-          {showMore && (
-            <div className="space-y-3 border-t pt-3" style={{ borderColor: "var(--border)" }}>
-              <div className="flex flex-wrap items-center gap-2">{styleSeg}{reportBtns}</div>
-              {outputPre("max-h-64")}
-              {restoreKey}
+          {reviewing && (
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold">{accepted.length} of {spans.length} found items redacted</h2>
+              <span className="sr-only" data-testid="summary">{accepted.length} of {spans.length} findings will be redacted</span>
             </div>
           )}
+          {reviewing && searchForm}
+          {attachAlert}
+          {reviewing && diffHeader}
+          <div className="rounded-xl" style={dragging ? { outline: "2px dashed var(--accent)", outlineOffset: 2 } : undefined}>
+            {reviewing ? viewerEl : editorEl}
+          </div>
+          {status}
+          <div className="ws-actions card space-y-3 p-3" data-open={showMore}>
+            <div className="flex flex-wrap items-center gap-2">
+              {scanButton(scanned ? "Redact again" : "Redact")}
+              <span ref={exportRef as RefObject<HTMLSpanElement>} className="flex flex-wrap items-center gap-2">
+                {reviewing && result
+                  ? <>{downloadBtn}{copyBtn}<button type="button" className="btn btn-ghost btn-sm" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>{showMore ? "▾" : "▸"} More</button></>
+                  : <><button type="button" className="btn" disabled>Download</button><button type="button" className="btn" disabled>Copy</button></>}
+              </span>
+              <span className="ml-auto flex flex-wrap items-center gap-2">
+                {scan && scan.domain !== policy.domain && <span className="badge badge-warn" role="status">Document type changed: press Redact again to apply it</span>}
+                {reviewing && result ? leakBadge : <span className="text-xs muted">{optionsSummary}</span>}
+              </span>
+            </div>
+            {reviewing && leakAlert}
+            {reviewing && result && showMore && (
+              <div className="space-y-3 border-t pt-3" style={{ borderColor: "var(--border)" }}>
+                <p className="text-xs muted">{optionsSummary}</p>
+                <div className="flex flex-wrap items-center gap-2">{styleSeg}{reportBtns}</div>
+                {outputPre("max-h-64")}
+                {restoreKey}
+              </div>
+            )}
+          </div>
         </section>
-      )}
 
-      {appMode && (
-        <div className="wa-panel flex min-h-0 flex-col gap-3">
-          <div className="flex min-h-0 flex-1 flex-col">{sidebarEl}</div>
-          <div className="card p-3">{addRow}</div>
-        </div>
-      )}
-
-      {showOptions && <Dialog title="Options" drawer onClose={() => setShowOptions(false)}>{compactOptions}</Dialog>}
-      {showDetails && scanned && !appMode && (
-        <Dialog title="Findings" drawer onClose={() => setShowDetails(false)}>
-          <div className="space-y-3"><div className="flex h-[60vh] min-h-[320px] flex-col">{sidebarEl}</div>{addRow}</div>
-        </Dialog>
-      )}
+        <aside className="ws-right" aria-label="Findings">
+          {scanned
+            ? <><div className="flex min-h-0 flex-1 flex-col">{sidebarEl}</div><div className="card p-3">{addRow}</div></>
+            : lookFor}
+        </aside>
+      </div>
       {shortcuts}
-    </div>
-    </div>
     </>
   );
 }

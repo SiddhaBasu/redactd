@@ -108,14 +108,27 @@ html { scroll-behavior: smooth; }
   .faq summary::-webkit-details-marker { display: none; }
   .faq summary::after { content: "+"; font-weight: 400; font-size: 1.25rem; line-height: 1; color: var(--muted); }
   .faq details[open] summary::after { content: "–"; }
-  /* three-panel workspace (wide screens, after a scan) */
-  .workspace-app { display: grid; gap: 1rem; align-items: start; grid-template-columns: 20rem minmax(0, 1fr) 20rem; grid-template-rows: auto 1fr; grid-template-areas: "input review panel" "export review panel"; }
-  .wa-input { grid-area: input; }
-  .wa-review { grid-area: review; }
-  .wa-export { grid-area: export; }
-  .wa-panel { grid-area: panel; position: sticky; top: 5rem; height: calc(100vh - 6rem); min-height: 420px; }
-  .workspace-app .wa-export .seg { flex-wrap: wrap; }
-  .workspace-app .wa-export input[type="password"], .workspace-app .wa-export .sm\:w-72 { width: 100%; }
+  /* workspace: settings | text | findings. Below 1100px the three panels become tabs. */
+  .workspace { --ws-body: max(360px, calc(100vh - 17rem)); display: grid; gap: .75rem; align-items: start; padding: .75rem; grid-template-columns: minmax(0, 1fr); }
+  .ws-tabs { display: flex; gap: .25rem; padding: .5rem .75rem 0; }
+  .ws-tabs > button[aria-pressed="true"] { color: var(--accent-fg); background: var(--accent); }
+  .ws-right { display: flex; flex-direction: column; gap: .75rem; min-height: 0; }
+  .ws-fill { display: block; width: 100%; height: var(--ws-body); resize: none; }
+  .ws-left .seg { display: flex; flex-wrap: wrap; }
+  .ws-left .seg > button { flex: 1 1 auto; }
+  .ws-left input[type="range"] { flex: 1; min-width: 0; }
+  @media (max-width: 1099px) {
+    .workspace { --ws-body: max(240px, calc(100dvh - 27rem)); }
+    .ws-actions[data-open="false"] { position: sticky; bottom: .5rem; z-index: 20; box-shadow: var(--shadow-lg); }
+    .workspace[data-tab="text"] > :is(.ws-left, .ws-right), .workspace[data-tab="settings"] > :is(.ws-main, .ws-right), .workspace[data-tab="findings"] > :is(.ws-left, .ws-main) { display: none; }
+    .workspace[data-tab="findings"] > .ws-right { min-height: 70vh; }
+  }
+  @media (min-width: 1100px) {
+    .ws-tabs { display: none; }
+    .workspace { grid-template-columns: 17rem minmax(0, 1fr) 19rem; }
+    .ws-left { max-height: calc(100vh - 5.5rem); overflow: auto; position: sticky; top: 4.75rem; }
+    .ws-right { position: sticky; top: 4.75rem; height: calc(100vh - 5.5rem); min-height: 480px; overflow: auto; }
+  }
   .page-head { border-bottom: 1px solid var(--border); background: linear-gradient(180deg, var(--surface), var(--bg)); }
   .muted { color: var(--muted); }
   .mono { font-family: var(--font-mono); }

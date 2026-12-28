@@ -35,15 +35,15 @@ async function axe(p, label) {
     await p.goto(`${BASE}/redact`, { waitUntil: "networkidle" });
     violations.push(...await axe(p, `/redact empty ${tag}`));
     const scan = await loadSample(p);
-    await p.getByRole("button", { name: /Options/ }).click(); await p.getByRole("dialog", { name: "Options" }).waitFor();
-    violations.push(...await axe(p, `/redact options drawer ${tag}`)); await p.keyboard.press("Escape");
+    const panel = async (name) => { const b = p.getByRole("group", { name: "Panels" }).getByRole("button", { name }); if (await b.isVisible()) await b.click(); };
+    await panel("Settings"); violations.push(...await axe(p, `/redact settings panel ${tag}`)); await panel("Text");
     await setOptions(p, { mode: "Fast" }); await scan.click();
     await p.getByText("Leak check passed").waitFor();
     await p.getByTestId("viewer").focus(); await p.keyboard.press("j"); await p.keyboard.press("x");
     violations.push(...await axe(p, `/redact review ${tag}`));
-    await p.getByRole("button", { name: "Details" }).click(); await p.getByRole("dialog", { name: "Findings" }).waitFor();
-    for (const t of ["Categories", /Needs review/, "Values"]) { await p.getByRole("tab", { name: t }).click(); violations.push(...await axe(p, `/redact findings drawer ${t} ${tag}`)); }
-    await p.keyboard.press("Escape"); await p.getByRole("button", { name: /More$/ }).click(); violations.push(...await axe(p, `/redact export more ${tag}`));
+    await panel(/^Findings/);
+    for (const t of ["Categories", /Needs review/, "Values"]) { await p.getByRole("tab", { name: t }).click(); violations.push(...await axe(p, `/redact findings panel ${t} ${tag}`)); }
+    await panel("Text"); await p.getByRole("button", { name: /More$/ }).click(); violations.push(...await axe(p, `/redact export more ${tag}`));
     await p.getByTestId("viewer").focus(); await p.keyboard.press("d"); violations.push(...await axe(p, `/redact diff ${tag}`)); await p.keyboard.press("d");
     await p.keyboard.press("?"); await p.getByRole("dialog").waitFor(); violations.push(...await axe(p, `/redact shortcuts ${tag}`)); await p.keyboard.press("Escape");
     // no horizontal page scroll at this width
