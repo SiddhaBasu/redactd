@@ -24,18 +24,23 @@ const faq: [string, string][] = [
 export default function Home() {
   return (
     <>
-      <section className="container-x grid items-center gap-10 py-14 lg:grid-cols-[1fr_1.05fr] lg:py-20">
-        <div className="space-y-6">
-          <h1 className="display text-balance text-4xl sm:text-5xl lg:text-6xl">Black out what&rsquo;s private <span className="underline-bar">before you send it.</span></h1>
-          <p className="max-w-lg text-lg muted">redactd finds names, numbers and addresses. You check them, then take a clean copy. No sign-up.</p>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link href="/redact" className="btn btn-primary btn-lg">Redact a document</Link>
-            <Link href="/restore" className="link text-sm">Restore one you redacted earlier</Link>
+      <div className="aurora">
+        <section className="container-x grid items-center gap-10 py-14 lg:grid-cols-[1fr_1.1fr] lg:py-20">
+          <div className="space-y-6">
+            <a href="#privacy" className="badge px-3 py-1"><span style={{ color: "var(--accent-soft-fg)" }}>Private</span> No hosted AI ever sees your documents →</a>
+            <h1 className="display text-4xl sm:text-5xl lg:text-[3.5rem]">Remove personal data from any document, <span className="gradient-text">privately.</span></h1>
+            <p className="max-w-lg text-lg muted">redactd finds names, numbers and addresses, lets you check every finding, and gives you a clean copy.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href="/redact" className="btn btn-primary btn-lg">Start redacting →</Link>
+              <Link href="/restore" className="btn btn-lg">Restore a document</Link>
+            </div>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm muted">
+              {["Never stored", "Runs in your browser if you want", "Reversible with your key"].map((x) => <li key={x}>✓ {x}</li>)}
+            </ul>
           </div>
-          <p className="text-sm muted">Nothing is stored. No hosted AI model reads your text. You can run it entirely in your browser.</p>
-        </div>
-        <Demo />
-      </section>
+          <Demo />
+        </section>
+      </div>
 
       <section id="accuracy" className="scroll-mt-20 border-y" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
         <div className="container-x py-14">

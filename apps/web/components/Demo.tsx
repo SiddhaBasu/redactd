@@ -29,13 +29,14 @@ export function Demo() {
   const d = DOCS[doc];
   return (
     <div className="sheet">
-      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3" style={{ borderColor: "var(--border)" }}>
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3" style={{ borderColor: "var(--border)", background: "var(--surface-2)" }}>
+        <span className="mr-1 hidden gap-1.5 sm:flex" aria-hidden="true">{["#f87171", "#fbbf24", "#34d399"].map((c) => <i key={c} className="dot" style={{ background: c }} />)}</span>
         <div className="seg" role="group" aria-label="Example document">
           {DOCS.map((x, i) => <button key={x.id} type="button" aria-pressed={i === doc} onClick={() => setDoc(i)}>{x.team}</button>)}
         </div>
-        <span className="mono ml-auto text-xs muted">{d.file}</span>
+        <span className="mono ml-auto text-xs muted">{d.file} · {d.lines.flat().filter((x) => typeof x !== "string").length} findings</span>
       </div>
-      <div className="mono min-h-[12.5rem] space-y-2 px-5 py-5 text-[13px] leading-7" aria-live="polite">
+      <div className="min-h-[12.5rem] space-y-2 px-5 py-5 text-[15px] leading-7" aria-live="polite">
         {d.lines.map((line, i) => (
           <p key={`${d.id}-${mode}-${i}`}>{line.map((p, j) => typeof p === "string" ? <span key={j}>{p}</span>
             : mode === "original" ? <span key={j} className={`f t-${p[0]}`}>{p[1]}</span>
