@@ -12,7 +12,7 @@ const serif = localFont({ src: "../node_modules/@fontsource/source-serif-4/files
 
 export const metadata: Metadata = {
   title: "redactd — private redaction for any document",
-  description: "Find and remove personal data from any document: emails, contracts, clinical notes, statements, chat logs and tickets. Review every finding. Optionally reversible.",
+  description: "Find and remove personal data from any document: emails, contracts, statements, chat logs and tickets. Review every finding. Optionally reversible.",
 };
 // Pages are rendered per request so Next can stamp the CSP nonce (middleware.ts) on its bootstrap scripts.
 export const dynamic = "force-dynamic";

@@ -279,3 +279,39 @@ def test_model_files_need_the_key_and_are_rate_limited(c, setting):
     assert c.get("/models/gliner/gliner_config.json").status_code == 401
     h = {"Authorization": f"Bearer {key}"}
     assert [c.get("/models/gliner/gliner_config.json", headers=h).status_code for _ in range(4)] == [200, 200, 200, 429]
+
+# ---------------------------------------------------------------- free-tier spending limits
+def _rules_cost_one(setting):
+    from app import main
+    setting("daily_units_per_client", 10); setting("trust_fly_client_ip", True)
+    return main
+
+def test_daily_budget_per_client_and_total(c, setting, monkeypatch):
+    main = _rules_cost_one(setting)
+    monkeypatch.setitem(main.MODE_WEIGHT, "rules", 1)
+    setting("daily_units_total", 15)
+    post = lambda ip, n=6: c.post("/v1/detect", json={"text": "x" * n, "mode": "rules"}, headers={"Fly-Client-IP": ip})
+    assert post("203.0.113.1").status_code == 200
+    r = post("203.0.113.1")
+    assert r.status_code == 429 and "today" in r.json()["detail"]
+    assert post("203.0.113.2").status_code == 200           # the refused request cost nothing
+    r = post("203.0.113.3")
+    assert r.status_code == 429 and "free server" in r.json()["detail"]
+
+def test_forwarded_for_does_not_change_the_client(c, setting):
+    setting("anon_rate_per_minute", 2); setting("trust_fly_client_ip", True)
+    codes = [c.post("/v1/detect", json={"text": "x", "mode": "rules"},
+                    headers={"Fly-Client-IP": "203.0.113.9", "X-Forwarded-For": f"10.0.0.{i}"}).status_code for i in range(3)]
+    assert codes == [200, 200, 429]
+
+def test_free_thorough_size_cap_skips_database_keys(c, setting):
+    setting("free_thorough_max_chars", 5)
+    body = {"text": "x" * 6, "mode": "thorough"}
+    assert c.post("/v1/detect", json=body).status_code == 413
+
+def test_old_usage_rows_are_purged(c):
+    db.record("purge-test", "detect", "rules", 1, 0, 1.0)
+    db.purge_old_usage(now=time.time() + (db.USAGE_RETENTION_DAYS - 1) * 86400)
+    assert db.chars_this_month("purge-test") == 1
+    db.purge_old_usage(now=time.time() + (db.USAGE_RETENTION_DAYS + 1) * 86400)
+    assert db.chars_this_month("purge-test") == 0

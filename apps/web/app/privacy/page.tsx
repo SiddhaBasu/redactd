@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { PageHeader } from "../../components/Site";
+import { Contact, LegalPage, Section } from "../../components/Legal";
+import { OPERATOR } from "../../lib/site";
 
-export const metadata = { title: "Data policy — redactd" };
+export const metadata = { title: "Privacy policy — redactd" };
 
 const rows: [string, string, string][] = [
   ["Your document text", "Sent over HTTPS, held in memory while it is scanned, then discarded. Never written to disk, a database or a log.", "Never leaves the browser tab."],
@@ -9,15 +10,15 @@ const rows: [string, string, string][] = [
   ["Policy, custom terms, allow-list", "Not sent. Applied in your browser.", "Saved in this browser's local storage."],
   ["Review decisions and redacted output", "Not sent. Produced in your browser.", "Produced in your browser."],
   ["Restore key and its password", "Not sent. Encrypted in your browser (PBKDF2-SHA256, AES-256-GCM).", "Same."],
-  ["Usage counts", "Size of the request, number of findings per category, timing, and a salted hash of your IP address or API key.", "Nothing is recorded."],
+  ["Usage counts", "Size of the request, number of findings, mode, timing, and a salted hash of your IP address or API key. Deleted after 90 days.", "Nothing is recorded."],
 ];
 
 export default function Privacy() {
   return (
-    <>
-    <PageHeader eyebrow="Trust" title="Data policy">What happens to your data, in plain language. The short version: we cannot show you your documents later, because we do not keep them.</PageHeader>
-    <article className="container-x py-8">
-    <div className="mx-auto max-w-3xl space-y-8">
+    <LegalPage title="Privacy policy" intro="What happens to your data, in plain language. The short version: we cannot show you your documents later, because we do not keep them.">
+      <Section title="Who is responsible">
+        <p>{OPERATOR || <strong>[operator name not set]</strong>} runs redactd and is responsible for the data described here. Contact: <Contact />.</p>
+      </Section>
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Where your data goes</h2>
@@ -53,9 +54,26 @@ export default function Privacy() {
           <li>Word, PDF and Outlook files are converted to text on the server. Email attachments are listed by name; their content is read only if you ask.</li>
         </ul>
       </section>
+      <Section title="Why we may use it">
+        <p>We process your document only to do what you asked. We keep usage counts and short-lived rate-limit records because we have a legitimate interest in keeping the service running, affordable and protected from abuse.</p>
+      </Section>
+
+      <Section title="Companies that help run the service">
+        <ul className="list-disc space-y-1 pl-5">
+          <li><strong>Vercel</strong> hosts this website. Like any web host, it sees your IP address and which pages you request.</li>
+          <li><strong>Fly.io</strong> hosts the server that scans documents, in Virginia, United States. It also sees your IP address.</li>
+        </ul>
+        <p>If you are outside the United States, using the server sends your data there. To avoid that, choose “This device”. We do not sell your data or use it for advertising.</p>
+      </Section>
+
+      <Section title="Cookies and your browser">
+        <p>We set no advertising or tracking cookies and run no third-party analytics. Your browser stores your settings and custom terms, and, if you process on your device, the downloaded model files. Clearing site data removes them.</p>
+      </Section>
+
+      <Section title="Your rights">
+        <p>Depending on where you live, you can ask to see, correct or delete data about you, object to its use, or complain to your data protection authority. Write to <Contact />. We cannot identify you from a salted hash alone, so we may ask for more detail.</p>
+      </Section>
       <p><Link href="/redact" className="btn btn-primary">Back to redacting</Link></p>
-    </div>
-    </article>
-    </>
+    </LegalPage>
   );
 }

@@ -41,6 +41,16 @@ def init_db():
     """Create tables when they do not exist (dev / tests). Production runs `alembic upgrade head`."""
     Base.metadata.create_all(engine)
 
+USAGE_RETENTION_DAYS = 90       # stated in the privacy policy (apps/web/app/privacy/page.tsx)
+
+_purged = 0.0
+
+def purge_old_usage(now: float | None = None):
+    global _purged
+    _purged = time.time()
+    with Session() as s:
+        s.query(UsageEvent).filter(UsageEvent.ts < (now or time.time()) - USAGE_RETENTION_DAYS * 86400).delete(); s.commit()
+
 def client_id(raw: str) -> str:
     return hashlib.sha256((settings.ip_salt + raw).encode()).hexdigest()[:16]
 
@@ -68,3 +78,4 @@ def record(client: str, endpoint: str, mode: str, chars: int, findings: int, ms:
     with Session() as s:
         s.add(UsageEvent(client=client, endpoint=endpoint, mode=mode, chars=chars, findings=findings, ms=ms))
         s.commit()
+    if time.time() - _purged > 86400: purge_old_usage()     # a machine that never restarts still deletes daily

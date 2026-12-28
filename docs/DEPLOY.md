@@ -24,6 +24,10 @@ Build: `npm ci && node scripts/model-manifest.mjs <models dir> && next build`. T
 R2 must send `Access-Control-Allow-Origin: <web origin>` and `Cross-Origin-Resource-Policy: cross-origin`
 (the app is cross-origin isolated for multi-threaded WASM).
 
+For the legal pages also set `NEXT_PUBLIC_OPERATOR_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL` (it is published) and
+`NEXT_PUBLIC_GOVERNING_LAW`. Until all three are set, those pages show a draft notice. After changing web
+dependencies, run `node scripts-notices.mjs` in `apps/web` and commit `public/third-party-notices.txt`.
+
 ## API (Fly.io) environment
 
 | Variable | Default | Purpose |
@@ -40,6 +44,9 @@ R2 must send `Access-Control-Allow-Origin: <web origin>` and `Cross-Origin-Resou
 | `RATE_PER_MINUTE`, `ANON_RATE_PER_MINUTE` | `60`, `20` | Default per-key and anonymous limits. |
 | `REQUIRE_API_KEY` | `0` | `1` rejects every keyless POST and keyless model-file download (set automatically by the deploy workflow when `WEB_API_KEY` exists). |
 | `STATIC_API_KEY_SHA256` | empty | SHA-256 of keys configured as secrets (the website key). Set by the deploy workflow; the key itself never reaches Fly. |
+| `DAILY_UNITS_PER_CLIENT`, `DAILY_UNITS_TOTAL` | `0` (off) | Daily free-tier caps in characters; Thorough counts 7x. Set in `fly.toml`. Database API keys are exempt. Without `REDIS_URL` the counts reset when the machine stops. |
+| `FREE_THOROUGH_MAX_CHARS` | `0` (off) | Largest Thorough request without a database API key. |
+| `TRUST_FLY_CLIENT_IP` | on when on Fly | Identify callers by `Fly-Client-IP`, which callers cannot forge behind Fly. |
 | `MODEL_FILES_PER_MINUTE` | `40` | On-device model downloads allowed per client per minute. |
 | `JOB_MAX_RUN_S` | `3600` | How long a large-file job may run; `JOB_TTL_S` (600) is the collection window after it finishes. |
 | `MAX_CHARS`, `SYNC_LIMIT_CHARS`, `MAX_UPLOAD_BYTES`, `JOB_TTL_S` | 1 000 000, 200 000, 10 000 000, 600 | Limits. |

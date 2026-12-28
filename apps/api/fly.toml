@@ -17,6 +17,10 @@ primary_region = "iad"            # Ashburn, Virginia (US). Documents are proces
   LOG_FORMAT = "json"
   ANON_RATE_PER_MINUTE = "20"
   RATE_PER_MINUTE = "60"
+  # Free-tier spending caps in characters, weighted by mode (Thorough counts 7x). See docs/PRICING.md.
+  DAILY_UNITS_PER_CLIENT = "5000000"
+  DAILY_UNITS_TOTAL = "60000000"
+  FREE_THOROUGH_MAX_CHARS = "50000"
 # Set by .github/workflows/deploy-api.yml as secrets: IP_SALT (generated once), ALLOWED_ORIGINS, ALLOWED_ORIGIN_REGEX
 # Later: DATABASE_URL (Neon; until then a SQLite file inside the machine, reset on each deploy), REDIS_URL
 # Later, for more than one machine: REDIS_URL
