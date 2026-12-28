@@ -20,6 +20,7 @@ import { Sidebar } from "../../components/Sidebar";
 import type { Where } from "../../components/DataPanel";
 import { ShortcutOverlay } from "../../components/Shortcuts";
 import { Dialog, Progress, Segmented, Switch } from "../../components/ui";
+import { PageHeader } from "../../components/Site";
 import { DOMAIN_IDS, PRESETS, parseTerms } from "../../lib/presets";
 
 const MAX_BYTES = 1_000_000;
@@ -77,6 +78,14 @@ export default function RedactPage() {
 
   const style = styleOverride ?? styleFor(policy);
   const scanned = scan !== null && review.text === text;
+  // Wide screens get the three-panel app layout after a scan: document and export | text | findings.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const q = window.matchMedia("(min-width: 1360px)"), on = () => setWide(q.matches);
+    on(); q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, []);
+  const appMode = wide && scanned && !editing;
   const spans = scanned ? review.spans : NO_SPANS;   // a stable empty list: a fresh [] each render re-ran the leak-check effect forever
 
   useEffect(() => { setPolicyState(loadPolicy()); }, []);
@@ -355,6 +364,7 @@ export default function RedactPage() {
   );
   const viewerEl = (
     <Viewer ref={viewer} text={text} spans={spans} focus={review.focus} mode={view} replacements={replacements} hidden={hidden} dim={dimFn}
+      height={appMode ? "max(420px, calc(100vh - 15rem))" : undefined}
       onFocus={(id) => dispatch({ type: "focus", id })} onToggle={(id) => dispatch({ type: "toggle", id })} onToggleValue={(id) => dispatch({ type: "toggleValue", id })}
       onRetype={(id, t) => dispatch({ type: "retype", id, piiType: t })} onRemove={(id) => dispatch({ type: "remove", id })}
       sameValueCount={(id) => (spans[id] ? sameCount.get(valueOf({ text }, spans[id])) ?? 1 : 1)} />
@@ -401,13 +411,14 @@ export default function RedactPage() {
 
   // ================================================================== layout (minimal; options and review tools in side drawers)
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="flex items-baseline gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Redact</h1>
-        <p className="text-sm muted">Find and remove personal data. Up to 1 MB.</p>
-      </div>
+    <>
+    {appMode
+      ? <h1 className="sr-only">Redact</h1>
+      : <PageHeader eyebrow="Workspace" title="Redact">Find and remove personal data from text, email, Word, PDF and Outlook files. Up to 1 MB.</PageHeader>}
+    <div className={appMode ? "w-full px-4 py-4" : "container-x py-6 sm:py-8"}>
+    <div className={appMode ? "workspace-app" : "mx-auto max-w-4xl space-y-4"}>
       {announcer}
-      <section className="space-y-3" aria-labelledby="h-input">
+      <section className={appMode ? "wa-input card space-y-3 p-3" : "space-y-3"} aria-labelledby="h-input">
         <h2 id="h-input" className="sr-only">Add a document</h2>
         {scanned && !editing
           ? <div className="card flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm" data-testid="doc-bar">
@@ -432,7 +443,7 @@ export default function RedactPage() {
       </section>
 
       {scanned && (
-        <section aria-labelledby="h-review" className="space-y-2">
+        <section aria-labelledby="h-review" className="wa-review min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="h-review" className="text-base font-semibold">{accepted.length} of {spans.length} found items redacted</h2>
             <span className="sr-only" data-testid="summary">{accepted.length} of {spans.length} findings will be redacted</span>
@@ -440,7 +451,7 @@ export default function RedactPage() {
               <button type="button" className="btn btn-sm" onClick={() => dispatch({ type: "undo" })} disabled={!review.past.length}>Undo</button>
               <Segmented label="Show" value={view} onChange={setView} options={[{ id: "review", label: "Original" }, { id: "output", label: "Redacted" }, { id: "diff", label: "Side by side" }]} />
               {search === null && <button type="button" className="btn btn-sm" onClick={openSearch}>Find &amp; redact</button>}
-              <button type="button" className="btn btn-sm" aria-pressed={showDetails} onClick={() => setShowDetails((v) => !v)}>Details</button>
+              {!appMode && <button type="button" className="btn btn-sm" aria-pressed={showDetails} onClick={() => setShowDetails((v) => !v)}>Details</button>}
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts">?</button>
             </div>
           </div>
@@ -451,7 +462,7 @@ export default function RedactPage() {
       )}
 
       {scanned && result && (
-        <section ref={exportRef} className="card space-y-3 p-4" aria-labelledby="h-export">
+        <section ref={exportRef} className="wa-export card space-y-3 p-4" aria-labelledby="h-export">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="h-export" className="sr-only">Export</h2>
             {downloadBtn}{copyBtn}
@@ -469,13 +480,22 @@ export default function RedactPage() {
         </section>
       )}
 
+      {appMode && (
+        <div className="wa-panel flex min-h-0 flex-col gap-3">
+          <div className="flex min-h-0 flex-1 flex-col">{sidebarEl}</div>
+          <div className="card p-3">{addRow}</div>
+        </div>
+      )}
+
       {showOptions && <Dialog title="Options" drawer onClose={() => setShowOptions(false)}>{compactOptions}</Dialog>}
-      {showDetails && scanned && (
+      {showDetails && scanned && !appMode && (
         <Dialog title="Findings" drawer onClose={() => setShowDetails(false)}>
           <div className="space-y-3"><div className="flex h-[60vh] min-h-[320px] flex-col">{sidebarEl}</div>{addRow}</div>
         </Dialog>
       )}
       {shortcuts}
     </div>
+    </div>
+    </>
   );
 }

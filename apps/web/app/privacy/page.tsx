@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "../../components/Site";
 
 export const metadata = { title: "Data policy — redactd" };
 
@@ -13,11 +14,10 @@ const rows: [string, string, string][] = [
 
 export default function Privacy() {
   return (
-    <article className="max-w-3xl space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Data policy</h1>
-        <p className="mt-1 text-sm muted">What happens to your data, in plain language. The short version: we cannot show you your documents later, because we do not keep them.</p>
-      </header>
+    <>
+    <PageHeader eyebrow="Trust" title="Data policy">What happens to your data, in plain language. The short version: we cannot show you your documents later, because we do not keep them.</PageHeader>
+    <article className="container-x py-8">
+    <div className="mx-auto max-w-3xl space-y-8">
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Where your data goes</h2>
@@ -54,6 +54,8 @@ export default function Privacy() {
         </ul>
       </section>
       <p><Link href="/redact" className="btn btn-primary">Back to redacting</Link></p>
+    </div>
     </article>
+    </>
   );
 }
