@@ -1,20 +1,17 @@
 import Link from "next/link";
+import { Charts } from "../components/Charts";
 import { Demo } from "../components/Demo";
+import { Reveal } from "../components/Reveal";
 
 const teams: [string, string, string][] = [
-  ["HR", "Offer letters, payroll queries, grievance notes", "Share a case with a manager or adviser without sharing names, bank details or home addresses."],
-  ["Legal", "Contracts, witness statements, correspondence", "Every finding is listed with why it was flagged, and a report records what was removed without repeating the values."],
-  ["Finance", "Statements, payment files, dispute emails", "Card, account and IBAN numbers are checked against their checksums, and you can keep the last four digits."],
+  ["HR", "Offer letters, payroll queries, grievances", "Share the case, not the bank details or home address."],
+  ["Legal", "Contracts, statements, correspondence", "A report records what was removed without repeating it."],
+  ["Finance", "Statements, payment files, disputes", "Checksum-verified card and account numbers; keep the last four."],
 ];
 const steps: [string, string][] = [
-  ["Add a document", "Paste text, or open a file up to 1 MB. Word, PDF and Outlook files are read and returned as text."],
-  ["Check what was found", "Names, contact details, IDs and account numbers are highlighted. Keep, remove or add your own."],
-  ["Take the clean copy", "Download or copy it. If you chose placeholders, a password-protected key can restore the originals."],
-];
-const modes: { name: string; tag?: string; what: string; points: string[] }[] = [
-  { name: "Fast", what: "Pattern rules with checksums.", points: ["Card, IBAN, SSN, NI, phone, email", "Instant, even on large files", "Structured identifiers only"] },
-  { name: "Standard", tag: "Default", what: "Rules plus a compact model.", points: ["Adds names, places and context", "Fast enough for everyday use", "Runs on our server or your device"] },
-  { name: "Thorough", tag: "Best recall", what: "Adds a second model.", points: ["Highest recall on hard documents", "Recommended for sensitive files", "Same privacy guarantees"] },
+  ["Add", "Paste text or open a file, up to 1 MB. Word, PDF and Outlook come back as text."],
+  ["Check", "Every finding is highlighted. Keep, remove or add your own."],
+  ["Send", "Download or copy. With placeholders, a password-protected key restores the originals."],
 ];
 const faq: [string, string][] = [
   ["Do you store my documents?", "No. On our server, text is held in memory while it is scanned and then discarded. It is never written to disk, a database or a log. In browser mode it never leaves the tab."],
@@ -30,7 +27,7 @@ export default function Home() {
       <section className="container-x grid items-center gap-10 py-14 lg:grid-cols-[1fr_1.05fr] lg:py-20">
         <div className="space-y-6">
           <h1 className="display text-balance text-4xl sm:text-5xl lg:text-6xl">Black out what&rsquo;s private <span className="underline-bar">before you send it.</span></h1>
-          <p className="max-w-lg text-lg muted">redactd finds the names, numbers and addresses in a document, lets you check each one, and gives you a copy that is safe to share. No sign-up.</p>
+          <p className="max-w-lg text-lg muted">redactd finds names, numbers and addresses. You check them, then take a clean copy. No sign-up.</p>
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/redact" className="btn btn-primary btn-lg">Redact a document</Link>
             <Link href="/restore" className="link text-sm">Restore one you redacted earlier</Link>
@@ -40,19 +37,23 @@ export default function Home() {
         <Demo />
       </section>
 
-      <section id="features" className="scroll-mt-20 border-y" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+      <section id="accuracy" className="scroll-mt-20 border-y" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
         <div className="container-x py-14">
-          <h2 className="display text-3xl">For the files that leave your team</h2>
-          <dl className="mt-8">
-            {teams.map(([team, docs, why]) => (
-              <div key={team} className="grid gap-2 border-t py-5 md:grid-cols-[10rem_1fr_1.4fr] md:gap-8" style={{ borderColor: "var(--border)" }}>
-                <dt className="display text-2xl">{team}</dt>
-                <dd className="font-medium">{docs}</dd>
-                <dd className="muted">{why}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="muted text-sm">Not on a team? It works the same for a tenancy email, a medical letter or a chat you want to paste somewhere.</p>
+          <h2 className="display text-3xl">What it catches, measured</h2>
+          <Charts />
+        </div>
+      </section>
+
+      <section id="features" className="container-x scroll-mt-20 py-14">
+        <h2 className="display text-3xl">For the files that leave your team</h2>
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          {teams.map(([team, docs, why]) => (
+            <Reveal key={team} className="rise card p-5">
+              <h3 className="display text-2xl">{team}</h3>
+              <p className="mt-2 font-medium">{docs}</p>
+              <p className="mt-1 muted">{why}</p>
+            </Reveal>
+          ))}
         </div>
       </section>
 
@@ -60,7 +61,7 @@ export default function Home() {
         <h2 className="display text-3xl">How it works</h2>
         <ol className="mt-8 grid gap-8 md:grid-cols-3">
           {steps.map(([t, body], i) => (
-            <li key={t} className="border-t-2 pt-4" style={{ borderColor: "var(--fg)" }}>
+            <li key={t} className="border-t-2 pt-4 min-w-0" style={{ borderColor: "var(--fg)" }}>
               <p className="display text-4xl" aria-hidden="true">{i + 1}</p>
               <h3 className="mt-3 font-semibold">{t}</h3>
               <p className="mt-1.5 muted">{body}</p>
@@ -70,16 +71,7 @@ export default function Home() {
       </section>
 
       <section id="modes" className="container-x scroll-mt-20 pb-14">
-        <h2 className="display text-3xl">How hard should it look?</h2>
-        <div className="mt-6 grid gap-px overflow-hidden rounded-lg border md:grid-cols-3" style={{ borderColor: "var(--border)", background: "var(--border)" }}>
-          {modes.map((m) => (
-            <div key={m.name} className="p-5" style={{ background: "var(--surface)" }}>
-              <h3 className="flex items-center gap-2 text-lg font-semibold">{m.name}{m.tag && <span className="badge">{m.tag}</span>}</h3>
-              <p className="mt-1 text-sm muted">{m.what}</p>
-              <ul className="mt-3 list-disc space-y-1 pl-4 text-sm">{m.points.map((p) => <li key={p}>{p}</li>)}</ul>
-            </div>
-          ))}
-        </div>
+        <p className="muted"><strong style={{ color: "var(--fg)" }}>Three detection modes.</strong> Fast uses pattern rules and is instant. Standard, the default, adds a compact model for names and context. Thorough adds a second model for hard documents, and is slower.</p>
       </section>
 
       {/* privacy band */}
@@ -87,7 +79,7 @@ export default function Home() {
         <div className="ink container-x overflow-hidden rounded-lg py-14">
           <div className="grid gap-10 px-2 sm:px-6 lg:grid-cols-2">
             <div className="space-y-4">
-              <h2 className="text-3xl font-semibold tracking-tight">We cannot show you your documents later, because we do not keep them.</h2>
+              <h2 className="display text-3xl">We cannot show you your documents later, because we do not keep them.</h2>
               <p className="muted">The policy, your custom terms and every review decision stay in your browser. Restore keys are encrypted on your device with PBKDF2-SHA256 and AES-256-GCM.</p>
               <Link href="/privacy" className="btn btn-lg" style={{ background: "transparent", color: "var(--ink-fg)", borderColor: "color-mix(in srgb, var(--ink-fg) 35%, transparent)" }}>Read the data policy</Link>
             </div>

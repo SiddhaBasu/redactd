@@ -37,10 +37,10 @@ export function Demo() {
       </div>
       <div className="mono min-h-[12.5rem] space-y-2 px-5 py-5 text-[13px] leading-7" aria-live="polite">
         {d.lines.map((line, i) => (
-          <p key={i}>{line.map((p, j) => typeof p === "string" ? <span key={j}>{p}</span>
+          <p key={`${d.id}-${mode}-${i}`}>{line.map((p, j) => typeof p === "string" ? <span key={j}>{p}</span>
             : mode === "original" ? <span key={j} className={`f t-${p[0]}`}>{p[1]}</span>
-            : mode === "shared" ? <span key={j} className="rep px-1">{p[2]}</span>
-            : <span key={j} className="bar"><span className="sr-only">redacted</span><span aria-hidden="true">{p[1]}</span></span>)}</p>
+            : mode === "shared" ? <span key={j} className="rep demo-hit px-1" style={{ ["--d" as string]: `${200 + i * 180}ms` }}>{p[2]}</span>
+            : <span key={j} className="bar demo-hit" style={{ ["--d" as string]: `${i * 180}ms` }}><span className="sr-only">redacted</span><span aria-hidden="true">{p[1]}</span></span>)}</p>
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3" style={{ borderColor: "var(--border)" }}>

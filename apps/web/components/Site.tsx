@@ -67,7 +67,7 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   const cols: [string, [string, string][]][] = [
-    ["Product", [["/redact", "Redact a document"], ["/restore", "Restore originals"], ["/#modes", "Detection modes"]]],
+    ["Product", [["/redact", "Redact a document"], ["/restore", "Restore originals"], ["/#accuracy", "Accuracy"]]],
     ["Trust", [["/privacy", "Data policy"], ["/#privacy", "Where your data goes"], ["/#faq", "FAQ"]]],
   ];
   return (
