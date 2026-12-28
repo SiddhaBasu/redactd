@@ -67,6 +67,21 @@ def snap_digits(text: str, s: int, e: int) -> tuple[int, int]:
                 while e < len(text) and same(text[e]): e += 1
     return s, e
 
+# a whole amount: comma-grouped digits (1,234,567 or Indian 12,34,567, with optional decimals), or decimals after a
+# currency sign. No \d: ASCII digits only, so Python and JavaScript agree.
+AMOUNT = re.compile(r"(?<![0-9.,])[0-9]{1,3}(?:,[0-9]{2,3}){0,6},[0-9]{3}(?![0-9])(?:\.[0-9]{1,2}(?![0-9]))?"
+                    r"|(?<=[$£€])[0-9]{1,9}\.[0-9]{1,2}(?![0-9])")
+AMOUNT_REACH = 40
+
+def snap_amounts(text: str, s: int, e: int) -> tuple[int, int]:
+    """A finding that covers part of an amount is widened to all of it: models sometimes mark only the "$12" of
+    "$12,500", and the digit-run snap stops at the comma."""
+    lo = max(0, s - AMOUNT_REACH)
+    for m in AMOUNT.finditer(text[lo:e + AMOUNT_REACH]):
+        a, b = lo + m.start(), lo + m.end()
+        if a < e and b > s: s, e = min(s, a), max(e, b)
+    return s, e
+
 def occurrences(text: str, v: str) -> list[tuple[int, int]]:
     """Every place `v` occurs as a value. Letters-only values must not be glued to other letters ("Art" does not
     match inside "Article"); short numeric values must not be glued to other digits. Longer values that contain
@@ -432,7 +447,7 @@ def finalize(text: str, raw: list[Span], o: Options | None = None) -> list[Span]
     for sp in raw:
         s, e = trim_bounds(text, sp.start, sp.end)
         if e <= s or not above_threshold(sp, o): continue
-        if sp.source not in ("manual", "custom"): s, e = snap_digits(text, s, e)
+        if sp.source not in ("manual", "custom"): s, e = snap_amounts(text, *snap_digits(text, s, e))
         kept.append(Span(s, e, sp.type, sp.source, sp.score, sp.label, list(sp.why), list(sp.sources)))
     # structure: field names of recognised formats are never redacted (a mask range a rule finding overlaps is dropped
     # from the mask); the mask is applied again after propagation and leak closing so neither can write into a field name

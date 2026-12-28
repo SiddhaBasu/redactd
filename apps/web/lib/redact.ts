@@ -24,6 +24,20 @@ export function trimBounds(text: string, s: number, e: number): [number, number]
   return [s, e];
 }
 
+// a whole amount (mirrors post.AMOUNT / post.snap_amounts)
+const AMOUNT = /(?<![0-9.,])[0-9]{1,3}(?:,[0-9]{2,3}){0,6},[0-9]{3}(?![0-9])(?:\.[0-9]{1,2}(?![0-9]))?|(?<=[$£€])[0-9]{1,9}\.[0-9]{1,2}(?![0-9])/g;
+const AMOUNT_REACH = 40;
+
+/** A finding that covers part of an amount is widened to all of it ("$12" of "$12,500"). */
+export function snapAmounts(text: string, s: number, e: number): [number, number] {
+  const lo = Math.max(0, s - AMOUNT_REACH);
+  for (const m of text.slice(lo, e + AMOUNT_REACH).matchAll(AMOUNT)) {
+    const a = lo + m.index, b = a + m[0].length;
+    if (a < e && b > s) { s = Math.min(s, a); e = Math.max(e, b); }
+  }
+  return [s, e];
+}
+
 /** A finding that cuts a run of digits, or a run of letters, is widened to the whole run (mirrors post.snap_digits). */
 export function snapDigits(text: string, s: number, e: number): [number, number] {
   if (s < e) {
@@ -425,7 +439,7 @@ export function finalize(text: string, raw: Span[], opts: Partial<Options> = {})
   for (const sp of raw) {
     let [s, e] = trimBounds(text, sp.start, sp.end);
     if (e <= s || !aboveThreshold(sp, o)) continue;
-    if (sp.source !== "manual" && sp.source !== "custom") [s, e] = snapDigits(text, s, e);
+    if (sp.source !== "manual" && sp.source !== "custom") [s, e] = snapAmounts(text, ...snapDigits(text, s, e));
     kept.push(mk(s, e, sp.type, sp.source, sp.score ?? null, sp.label, [...(sp.why ?? [])], [...(sp.sources ?? [])]));
   }
   // structure: field names of recognised formats are never redacted (a mask range a rule finding overlaps is dropped from

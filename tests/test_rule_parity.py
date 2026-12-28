@@ -23,6 +23,7 @@ EXTRA = [  # hand-written edge cases: astral characters, non-breaking spaces, od
     "Mr. Art Banks wrote the Article. ART BANKS. Bill to: Bill Stone. BILL STONE's bill. FY2025, Q3 2025, the SEC and Acme Bank.",
     "acct ending 4471; card ****4471; XXXX-XXXX-XXXX-4471; last four 4471; password: hunter2\ttab\x0bvt\x1cfs 90210",
     "", "\n", "x",
+    "Bonus of $12,500, salary £54,200.00, total 1,234,567.89 and 12,34,567; fee $99.95. Rooms 12, 500.",
     # structured formats (redactd/structure.py): markup names masked, institution slots
     '<?xml version="1.0"?><Document><PmtInf><Dbtr><Nm>Jane Doe</Nm></Dbtr><DbtrAgt><FinInstnId><Nm>Ann Bell</Nm><BICFI>ABCDUS33</BICFI></FinInstnId></DbtrAgt><Cdtr><Nm>Zoë Ünal 😀</Nm></Cdtr></PmtInf></Document>',
     '{"employee": {"name": "Jane Doe", "account": "12345678"}, "employer": {"name": "Ann Bell"}, "amount": 12.5}',
