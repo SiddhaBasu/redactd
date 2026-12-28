@@ -5,16 +5,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ThemeToggle } from "./ui";
 
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="5" fill="var(--fg)" />
-      <rect x="7" y="9" width="11" height="3.2" rx="1.6" fill="var(--bg)" />
-      <rect x="7" y="14.4" width="18" height="3.2" rx="1.6" fill="var(--bg)" opacity=".55" />
-      <rect x="7" y="19.8" width="8" height="3.2" rx="1.6" fill="var(--bg)" />
-      <rect x="17" y="19.8" width="8" height="3.2" rx="1.6" fill="var(--bg)" opacity=".55" />
+      <rect width="32" height="32" rx="5" fill="var(--highlight)" />
+      <rect x="7" y="9" width="11" height="3.2" rx="1.6" fill="var(--brand)" />
+      <rect x="7" y="14.4" width="18" height="3.2" rx="1.6" fill="var(--brand)" opacity=".55" />
+      <rect x="7" y="19.8" width="8" height="3.2" rx="1.6" fill="var(--brand)" />
+      <rect x="17" y="19.8" width="8" height="3.2" rx="1.6" fill="var(--brand)" opacity=".55" />
     </svg>
   );
 }
@@ -44,7 +43,6 @@ export function SiteHeader() {
           <Link href="/#faq" className="nav-link">FAQ</Link>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <ThemeToggle />
           {path !== "/redact" && <Link href="/redact" className="btn btn-primary hidden sm:inline-flex">Open redactd</Link>}
           <button type="button" className="btn btn-ghost md:hidden" aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((v) => !v)}>
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
