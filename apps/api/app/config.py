@@ -27,6 +27,14 @@ class Settings:
     # sends (WEB_API_KEY in GitHub -> this hash on Fly). Comma-separated. The database is a SQLite file that resets on
     # each deploy until Postgres is added, so a deploy-time secret is the reliable place for this key.
     static_key_sha256: frozenset = frozenset(h.strip().lower() for h in os.getenv("STATIC_API_KEY_SHA256", "").split(",") if h.strip())
+    # Spending protection for callers without a database API key (anonymous and the website key). Units are characters,
+    # weighted by mode cost (main.MODE_WEIGHT: Thorough costs about 7x Standard). 0 = no cap. Set in fly.toml.
+    daily_units_per_client: int = int(os.getenv("DAILY_UNITS_PER_CLIENT", "0"))
+    daily_units_total: int = int(os.getenv("DAILY_UNITS_TOTAL", "0"))
+    free_thorough_max_chars: int = int(os.getenv("FREE_THOROUGH_MAX_CHARS", "0"))
+    # On Fly the proxy sets Fly-Client-IP itself. X-Forwarded-For can be forged by the caller, so it is never used.
+    # Off elsewhere: without that proxy the header would be caller-controlled too.
+    trust_fly_client_ip: bool = os.getenv("TRUST_FLY_CLIENT_IP", "1" if os.getenv("FLY_APP_NAME") else "0") == "1"
     model_files_per_minute: int = int(os.getenv("MODEL_FILES_PER_MINUTE", "40"))   # on-device model downloads per client
     job_ttl_s: int = int(os.getenv("JOB_TTL_S", "600"))             # how long a FINISHED job's result waits to be collected
     job_max_run_s: int = int(os.getenv("JOB_MAX_RUN_S", "3600"))    # how long a job may run before it is abandoned

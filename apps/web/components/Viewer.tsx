@@ -24,6 +24,8 @@ interface Props {
   sameValueCount: (id: number) => number; height?: string;
   /** monospace for column-aligned documents; otherwise the text font, with widths measured */
   mono?: boolean;
+  /** redraw the minimap when the highlight colours change */
+  colorKey?: boolean;
 }
 
 /** Width of one character (monospace) or of each code point (proportional), measured in the viewer's own font. */
@@ -210,7 +212,7 @@ export const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(p, ref) {
       g.strokeStyle = css.getPropertyValue("--fg").trim() || "#000"; g.lineWidth = 1;
       g.strokeRect(0.5, Math.floor((scrollTop / total) * H) + 0.5, W - 1, Math.max(8, Math.floor((H / total) * H)));
     }
-  }, [spans, rows, size.h, scrollTop, total]);
+  }, [spans, rows, size.h, scrollTop, total, p.colorKey]);
 
   const mapJump = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const el = scroller.current!, rect = e.currentTarget.getBoundingClientRect();

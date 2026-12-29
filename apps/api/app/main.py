@@ -7,7 +7,7 @@ Privacy rules enforced here:
   * errors never echo document text back
 """
 from __future__ import annotations
-import asyncio, json, logging, os, sys, threading, time
+import asyncio, ipaddress, json, logging, os, sys, threading, time
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -17,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
+from starlette.formparsers import MultiPartParser
 
 from .config import settings, ROOT
 from . import db, obs
@@ -33,10 +34,13 @@ pipeline = Pipeline(settings.openmed_dir, settings.gliner_dir, settings.model_th
 run_slots = threading.BoundedSemaphore(settings.max_concurrent_runs)
 limiter = make_limiter()
 state = {"ready": set()}
+extract_slots = threading.BoundedSemaphore(2)      # parsing Word / PDF files is memory hungry: two at a time
+# Starlette writes uploads over 1 MB to a temporary file by default. Documents must never touch the disk.
+MultiPartParser.spool_max_size = settings.max_upload_bytes + 100_000
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    db.init_db()
+    db.init_db(); db.purge_old_usage()
     def warm():
         for m in [x for x in settings.preload.split(",") if x]:
             try:
@@ -49,14 +53,20 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(title="redactd API", version="0.2.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_origin_regex=settings.allowed_origin_regex or None, allow_methods=["GET", "POST"],
-                   allow_headers=["Content-Type", "Authorization"], expose_headers=["X-Request-Id"], max_age=600)
-
 # ---------- auth, rate limit, metadata-only access log ----------
+MODE_WEIGHT = {"rules": 0, "standard": 1, "thorough": 7}     # relative compute cost, bench/out/speed.md
+
+def _client_ip(request: Request) -> str:
+    ip = (settings.trust_fly_client_ip and request.headers.get("fly-client-ip")) or (request.client.host if request.client else "?")
+    # One IPv6 user usually holds a whole /64 and can take a new address for every request: limit the /64.
+    try: a = ipaddress.ip_address(ip)
+    except ValueError: return ip
+    if a.version == 4: return ip
+    return str(a.ipv4_mapped) if a.ipv4_mapped else str(ipaddress.ip_network(f"{a}/64", strict=False))
+
 def _key_record(key: str):
-    """-> (client_hash, per-minute limit, monthly quota) for a valid key, else None. Static (deploy-time) keys first."""
+    """-> (client_hash, per-minute limit, monthly quota) for a valid database key, else None."""
     h = db.hash_key(key)
-    if h in settings.static_key_sha256: return db.client_id("key:" + h), settings.rate_per_minute, None
     rec = db.find_api_key(key)
     return None if rec is None else (db.client_id("key:" + h), rec["rate_per_minute"] or settings.rate_per_minute, rec["monthly_chars"])
 
@@ -64,14 +74,18 @@ def _identify(request: Request):
     """-> (client_hash, per-minute limit, monthly char quota, auth kind) or a JSONResponse to return."""
     auth = request.headers.get("authorization") or ""
     if auth.lower().startswith("bearer "):
-        found = _key_record(auth[7:].strip())
+        key = auth[7:].strip()
+        # The website key is in the page code, so every visitor holds it: limit each visitor by address, not the key.
+        if db.hash_key(key) in settings.static_key_sha256:
+            return db.client_id(_client_ip(request)), settings.rate_per_minute, None, "site"
+        found = _key_record(key)
         if found is None: return JSONResponse({"detail": "invalid API key"}, status_code=401)
         return (*found, "key")
     # With REQUIRE_API_KEY, every POST needs a key. GETs of /v1/jobs/{id} (and its progress stream, which browsers open
     # with EventSource and cannot add headers to) stay open: the job id is a random 128-bit capability.
     if settings.require_api_key and request.url.path.startswith("/v1/") and request.method != "GET":
         return JSONResponse({"detail": "API key required"}, status_code=401)
-    return db.client_id(request.client.host if request.client else "?"), settings.anon_rate_per_minute, None, "anon"
+    return db.client_id(_client_ip(request)), settings.anon_rate_per_minute, None, "anon"
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
@@ -88,15 +102,44 @@ async def guard(request: Request, call_next):
     who = await run_in_threadpool(_identify, request)
     if isinstance(who, JSONResponse): return done(who)
     client, limit, quota, auth = who
-    request.state.client = client; request.state.quota = quota
+    request.state.client = client; request.state.quota = quota; request.state.auth = auth
     if request.url.path.startswith("/v1/") and request.method == "POST":
         if not limiter.allow(client, limit):
             r = JSONResponse({"detail": "rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"}); return done(r, client, auth)
-        if int(request.headers.get("content-length") or 0) > max(settings.max_chars * 4, settings.max_upload_bytes) + 10_000:
-            return done(JSONResponse({"detail": "request too large"}, status_code=413), client, auth)
         if quota is not None and await run_in_threadpool(db.chars_this_month, client) >= quota:
             return done(JSONResponse({"detail": "monthly quota exceeded"}, status_code=429), client, auth)
     return done(await call_next(request), client, auth)
+
+class BodyLimit:
+    """Refuses oversized request bodies by counting the bytes that arrive. Content-Length is absent on chunked
+    requests, so it cannot be relied on."""
+    def __init__(self, app): self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "POST": return await self.app(scope, receive, send)
+        limit = settings.max_upload_bytes if scope["path"] == "/v1/extract" else max(settings.max_chars * 4, settings.max_upload_bytes)
+        limit += 10_000
+        parts, size, more = [], 0, True
+        while more:
+            m = await receive()
+            if m["type"] != "http.request": return
+            parts.append(m.get("body", b"")); size += len(parts[-1]); more = m.get("more_body", False)
+            if size > limit:
+                return await JSONResponse({"detail": "request too large"}, status_code=413, headers={"Cache-Control": "no-store"})(scope, receive, send)
+        body = b"".join(parts); parts.clear(); sent = False
+        async def replay():
+            nonlocal body, sent
+            if sent: return await receive()
+            sent, out, body = True, body, b""
+            return {"type": "http.request", "body": out, "more_body": False}
+        await self.app(scope, replay, send)
+
+app.add_middleware(BodyLimit)
+
+# Added after `guard` so that it wraps it: without CORS headers the browser cannot read a 401/413/429 and reports
+# "could not reach the server" instead.
+app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_origin_regex=settings.allowed_origin_regex or None, allow_methods=["GET", "POST"],
+                   allow_headers=["Content-Type", "Authorization"], expose_headers=["X-Request-Id"], max_age=600)
 
 @app.exception_handler(Exception)
 async def no_leak_errors(request: Request, exc: Exception):
@@ -156,6 +199,20 @@ def _account(request: Request, endpoint: str, body: DetectIn, spans, timings, **
     obs.event("detect", request_id=request.state.request_id, endpoint=endpoint, mode=body.mode, chars=len(body.text), findings=len(spans),
               by_type=obs.by_type(spans), stage_ms=_timings(timings), **extra)
 
+def _charge(request: Request, body: DetectIn):
+    """Free-tier limits, checked before any model runs. Database API keys have their own monthly quota instead."""
+    if request.state.auth == "key": return
+    n = len(body.text); cap = settings.free_thorough_max_chars
+    if body.mode == "thorough" and cap and n > cap:
+        raise HTTPException(413, f"Thorough mode handles up to {cap:,} characters here. Use Standard mode or process on this device.")
+    units = n * MODE_WEIGHT[body.mode]
+    budgets = [(k, v) for k, v in ((f"c:{request.state.client}", settings.daily_units_per_client), ("total", settings.daily_units_total)) if v]
+    if not units or not budgets: return
+    full = limiter.spend(budgets, units)
+    if full:
+        who = "The free server has reached its limit for today" if full == "total" else "You have reached today's free server limit"
+        raise HTTPException(429, f"{who}. Process on this device instead, or try again tomorrow.", headers={"Retry-After": "3600"})
+
 # ---------- endpoints ----------
 @app.get("/health")
 def health():
@@ -165,6 +222,7 @@ def health():
 async def detect(body: DetectIn, request: Request):
     if len(body.text) > settings.sync_limit_chars:
         raise HTTPException(413, f"documents over {settings.sync_limit_chars} chars must use POST /v1/jobs")
+    _charge(request, body)
     with obs.span("detect", mode=body.mode, chars=len(body.text)) as put:
         spans, timings = await run_in_threadpool(_run, body)
         put(findings=len(spans), by_type=obs.by_type(spans))
@@ -175,6 +233,7 @@ async def detect(body: DetectIn, request: Request):
 async def redact(body: RedactIn, request: Request):
     if len(body.text) > settings.sync_limit_chars:
         raise HTTPException(413, f"documents over {settings.sync_limit_chars} chars must use POST /v1/jobs")
+    _charge(request, body)
     with obs.span("redact", mode=body.mode, chars=len(body.text)) as put:
         spans, timings = await run_in_threadpool(_run, body)
         out, vault, leaks = _render(body.text, spans, body.style)
@@ -185,6 +244,7 @@ async def redact(body: RedactIn, request: Request):
 
 @app.post("/v1/jobs", status_code=202)
 async def create_job(body: DetectIn, request: Request):
+    _charge(request, body)
     jid = jobs.create(); client = request.state.client; rid = request.state.request_id
     def work():
         try:
@@ -241,7 +301,7 @@ def model_file(model: str, path: str, request: Request):
     from fastapi.responses import FileResponse
     who = _identify(request)
     if isinstance(who, JSONResponse): return who
-    if settings.require_api_key and who[3] != "key": return JSONResponse({"detail": "API key required"}, status_code=401)
+    if settings.require_api_key and who[3] == "anon": return JSONResponse({"detail": "API key required"}, status_code=401)
     if not limiter.allow("models:" + who[0], settings.model_files_per_minute):   # each download is up to ~200 MB of egress
         return JSONResponse({"detail": "rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"})
     base = MODEL_FILES.get(model)
@@ -255,6 +315,10 @@ def model_file(model: str, path: str, request: Request):
         headers["Access-Control-Allow-Origin"] = origin; headers["Vary"] = "Origin"
     return FileResponse(full, media_type="application/octet-stream", headers=headers)
 
+def _extract(name, data, include_attachments):
+    with extract_slots:
+        return extract(name, data, include_attachments)
+
 @app.post("/v1/extract")
 async def extract_file(request: Request, file: UploadFile = File(...), include_attachments: bool = Form(False)):
     """Convert .docx / .eml / .msg / .pdf / .csv / .json / text to plain text, in memory. Returns the text to the
@@ -263,7 +327,7 @@ async def extract_file(request: Request, file: UploadFile = File(...), include_a
     data = await file.read(settings.max_upload_bytes + 1)
     if len(data) > settings.max_upload_bytes: raise HTTPException(413, "file too large")
     try:
-        text, meta = await run_in_threadpool(extract, file.filename or "", data, include_attachments)
+        text, meta = await run_in_threadpool(_extract, file.filename or "", data, include_attachments)
     except Unsupported as e:
         raise HTTPException(415, str(e))
     if len(text) > settings.max_chars: raise HTTPException(413, f"extracted text is {len(text)} characters; the limit is {settings.max_chars}")

@@ -3,18 +3,23 @@
 // applied on the device; they are never sent to the server.
 import { DEFAULT_OPTIONS, type Domain, type Options, type OutputStyle, type PiiType } from "./types.ts";
 
-export interface Preset { id: string; name: string; summary: string; style: OutputStyle; options: Partial<Options> }
+/** `purpose`: offered above the document as "what are you redacting for?". The others are picked in Settings. */
+export interface Preset { id: string; name: string; summary: string; style: OutputStyle; options: Partial<Options>; purpose?: boolean; keepLast4?: boolean }
 export const PRESETS: Preset[] = [
-  { id: "standard", name: "Default", summary: "Reversible placeholders. Redacts every category; keeps public bodies and reporting periods.",
-    style: "placeholder", options: { excludeTypes: [], orgAllowlist: true, dropNonpersonalDates: true } },
-  { id: "llm", name: "Share with LLM", summary: "Reversible placeholders. Keeps organisations and dates so the text still makes sense to a model.",
+  { id: "llm", name: "Personal", purpose: true, summary: "Before you paste into an AI tool. Removes who you are, keeps organisations and dates so the answer still makes sense. Reversible.",
     style: "placeholder", options: { excludeTypes: ["ORG", "DATE"], orgAllowlist: true, dropNonpersonalDates: true } },
-  { id: "legal", name: "Legal production", summary: "Solid blocks, not reversible. Redacts everything, including public bodies and all dates.",
+  { id: "standard", name: "Workplace", purpose: true, summary: "Sharing work documents. Removes every category, keeps public bodies and reporting periods. Reversible.",
+    style: "placeholder", options: { excludeTypes: [], orgAllowlist: true, dropNonpersonalDates: true } },
+  { id: "legal", name: "Legal", purpose: true, summary: "Solid blocks that cannot be undone. Removes everything, including public bodies and all dates.",
     style: "block", options: { excludeTypes: [], orgAllowlist: false, dropNonpersonalDates: false } },
+  { id: "financial", name: "Financial", purpose: true, keepLast4: true, summary: "Statements and payments. Hides accounts and cards but keeps their last 4 digits, and keeps dates. Reversible.",
+    style: "placeholder", options: { excludeTypes: ["DATE"], orgAllowlist: true, dropNonpersonalDates: true } },
   { id: "analytics", name: "Analytics", summary: "Category labels like [NAME], not reversible. Keeps dates for time-series work.",
     style: "label", options: { excludeTypes: ["DATE"], orgAllowlist: true, dropNonpersonalDates: true } },
 ];
-export const presetById = (id: string) => PRESETS.find((p) => p.id === id) ?? PRESETS[0];
+export const presetById = (id: string) => PRESETS.find((p) => p.id === id) ?? PRESETS.find((p) => p.id === "standard")!;
+/** Switching preset also sets the options that belong to it. */
+export const choosePreset = (policy: UserPolicy, id: string): UserPolicy => ({ ...policy, presetId: presetById(id).id, keepLast4: presetById(id).keepLast4 ?? false });
 
 export interface UserPolicy { presetId: string; keepLast4: boolean; customTerms: string[]; allowTerms: string[]; sensitivity: number; domain: Domain }
 export const DEFAULT_POLICY: UserPolicy = { presetId: "standard", keepLast4: false, customTerms: [], allowTerms: [], sensitivity: DEFAULT_OPTIONS.sensitivity, domain: "general" };

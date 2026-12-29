@@ -21,7 +21,7 @@ import type { Where } from "../../components/DataPanel";
 import { ShortcutOverlay } from "../../components/Shortcuts";
 import { isColumnar } from "../../lib/layout";
 import { Progress, Segmented, Switch } from "../../components/ui";
-import { DOMAIN_IDS, PRESETS, parseTerms } from "../../lib/presets";
+import { choosePreset, DOMAIN_IDS, PRESETS, parseTerms } from "../../lib/presets";
 
 const MAX_BYTES = 1_000_000;
 const NO_SPANS: ReviewSpan[] = [];
@@ -70,6 +70,8 @@ export default function RedactPage() {
   const [search, setSearch] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
   const [listOpen, setListOpen] = useState(false);    // the findings list beside the document (wide screens)
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [colors, setColors] = useState(false);       // one highlight colour unless the user asks for colour by type
   const [announce, setAnnounce] = useState("");
   // ---- output
   const [styleOverride, setStyleOverride] = useState<OutputStyle | null>(null);
@@ -82,7 +84,9 @@ export default function RedactPage() {
   const scanned = scan !== null && review.text === text;
   const spans = scanned ? review.spans : NO_SPANS;   // a stable empty list: a fresh [] each render re-ran the leak-check effect forever
 
-  useEffect(() => { setPolicyState(loadPolicy()); setLoaded(true); }, []);
+  useEffect(() => { setPolicyState(loadPolicy()); setLoaded(true); try { setColors(localStorage.getItem("redactd.colors") === "1"); } catch { /* private mode */ } }, []);
+  const chooseColors = (v: boolean) => { setColors(v); try { localStorage.setItem("redactd.colors", v ? "1" : "0"); } catch { /* keep in memory */ } };
+  const showSettings = (v: boolean) => { setSettingsOpen(v); setTab(v ? "settings" : "text"); };
   useEffect(() => {
     const ping = () => serverHealth().then((h) => setServerUp(!!h));
     ping(); setOnline(navigator.onLine);
@@ -297,7 +301,7 @@ export default function RedactPage() {
       )}
       <div className="space-y-1.5">
         <label htmlFor="preset" className="block text-xs font-semibold uppercase tracking-wide muted">Policy</label>
-        <select id="preset" className="input" value={policy.presetId} onChange={(e) => setPolicy({ ...policy, presetId: e.target.value })}>
+        <select id="preset" className="input" value={policy.presetId} onChange={(e) => setPolicy(choosePreset(policy, e.target.value))}>
           {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <p className="text-xs muted">{presetById(policy.presetId).summary}</p>
@@ -309,7 +313,8 @@ export default function RedactPage() {
           {sensitivity}
         </div>
       </details>
-      <p className="text-xs muted">Your policy, terms, review decisions, output and restore key stay in this browser. <a href="/privacy" className="link">Data policy</a></p>
+      <Switch checked={colors} onChange={chooseColors} label="Colour findings by type" hint="Off: one highlight colour, so the text stays easy to read." />
+      <p className="text-xs muted">Your policy, terms, review decisions, output and restore key stay in this browser. <a href="/privacy" className="link">Privacy policy</a></p>
     </div>
   );
   const termLists = (
@@ -322,13 +327,39 @@ export default function RedactPage() {
       <p className="mt-2 text-xs muted">Stored in this browser only; never sent to our servers.</p>
     </details>
   );
-  const lookFor = (
-    <div className="card space-y-3 p-4 text-sm">
-      <h2 className="font-semibold">What gets found</h2>
-      <p className="text-xs muted">Scan a document and every finding is listed here for review.</p>
-      <ul className="space-y-1.5">
-        {TYPES.map((t) => <li key={t} className={`t-${TYPE_INFO[t].token} flex items-center gap-2`}><span className="swatch" aria-hidden="true" />{TYPE_INFO[t].label}</li>)}
-      </ul>
+  const purpose = (
+    <div className="space-y-1.5">
+      <h2 id="purpose-h" className="text-sm font-semibold">What are you redacting for?</h2>
+      <div role="radiogroup" aria-labelledby="purpose-h" className="ws-purpose">
+        {PRESETS.filter((x) => x.purpose).map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={policy.presetId === x.id} className="choice text-sm font-semibold" onClick={() => setPolicy(choosePreset(policy, x.id))}>{x.name}</button>
+        ))}
+      </div>
+      <p className="text-xs muted">{presetById(policy.presetId).purpose ? "" : `${presetById(policy.presetId).name}: `}{presetById(policy.presetId).summary}</p>
+      <p className="text-xs muted">{where === "server" ? "Processed on our server, never stored." : "Processed on this device; nothing is sent."} <button type="button" className="link" onClick={() => showSettings(true)}>Change</button></p>
+      {!online && <p className="alert alert-warn text-xs" role="status">You are offline. Open Settings and process on this device.</p>}
+      {online && where === "server" && serverUp === false && (
+        <p className="alert alert-warn text-xs" role="status">The redactd server is not reachable right now. <button type="button" className="link" onClick={() => setWhere("device")}>Process on this device instead</button>.</p>
+      )}
+    </div>
+  );
+  const docBar = text && (
+    <div data-testid={reviewing ? "doc-bar" : undefined} className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="min-w-0 break-all font-medium">{fileName}</span>
+      <span className="muted text-xs">{text.length.toLocaleString("en")} characters</span>
+      {reviewing && (
+        <label className="flex items-center gap-2">
+          <span className="muted">Redacting for</span>
+          <select className="input w-auto" aria-label="Redacting for" value={policy.presetId} onChange={(e) => setPolicy(choosePreset(policy, e.target.value))}>
+            {PRESETS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </label>
+      )}
+      <span className="ml-auto flex gap-1">
+        {reviewing && <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Edit text</button>}
+        {scanned && editing && <button type="button" className="btn btn-sm" onClick={() => setEditing(false)}>Back to review</button>}
+        <button type="button" className="btn btn-sm" onClick={() => resetDoc("", "document.txt")}>New document</button>
+      </span>
     </div>
   );
   const optionsSummary = `${policy.domain !== "general" ? DOMAINS[policy.domain].name + " · " : ""}${MODES.find((m) => m.id === mode)?.name} · ${where === "server" ? "our server" : "this device"} · ${presetById(policy.presetId).name}${policy.keepLast4 ? " · last 4 kept" : ""}`;
@@ -359,7 +390,7 @@ export default function RedactPage() {
   );
   const viewerEl = (
     <Viewer ref={viewer} text={text} spans={spans} focus={review.focus} mode={view} replacements={replacements} hidden={hidden} dim={dimFn}
-      height="var(--ws-body)" mono={columnar}
+      height="var(--ws-body)" mono={columnar} colorKey={colors}
       onFocus={(id) => dispatch({ type: "focus", id })} onToggle={(id) => dispatch({ type: "toggle", id })} onToggleValue={(id) => dispatch({ type: "toggleValue", id })}
       onRetype={(id, t) => dispatch({ type: "retype", id, piiType: t })} onRemove={(id) => dispatch({ type: "remove", id })}
       sameValueCount={(id) => (spans[id] ? sameCount.get(valueOf({ text }, spans[id])) ?? 1 : 1)} />
@@ -404,31 +435,23 @@ export default function RedactPage() {
   const announcer = <p className="sr-only" role="status" aria-live="polite">{announce}</p>;
   const shortcuts = help && <ShortcutOverlay onClose={() => setHelp(false)} />;
 
-  // ================================================================== layout: settings | text | findings (tabs when narrow)
+  // ================================================================== layout: [settings] | document | [findings list]
   return (
     <>
       <h1 className="sr-only">Redact</h1>
       {announcer}
-      <div className="ws-tabs" role="group" aria-label="Panels">
-        {([["settings", "Settings"], ["text", "Text"], ["findings", scanned ? `Findings (${spans.length})` : "Findings"]] as const).map(([id, label]) => (
-          <button key={id} type="button" className="nav-link" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
-        ))}
-      </div>
-      <div className="workspace" data-tab={tab} data-list={listOpen}>
-        <section className="ws-left space-y-4 p-4" aria-label="Document settings">
-          <div data-testid={reviewing ? "doc-bar" : undefined} className="space-y-1 border-b pb-3 text-sm" style={{ borderColor: "var(--border)" }}>
-            <div className="text-xs font-semibold uppercase tracking-wide muted">Document</div>
-            {text
-              ? <>
-                  <div className="break-words font-medium">{fileName}</div>
-                  <div className="muted text-xs">{text.length.toLocaleString("en")} characters · up to 1 MB</div>
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {reviewing && <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Edit text</button>}
-                    {scanned && editing && <button type="button" className="btn btn-sm" onClick={() => setEditing(false)}>Back to review</button>}
-                    <button type="button" className="btn btn-sm" onClick={() => resetDoc("", "document.txt")}>New document</button>
-                  </div>
-                </>
-              : <p className="muted text-xs">Text, CSV, JSON, XML, email, Word, PDF or Outlook. Up to 1 MB.</p>}
+      {scanned && !settingsOpen && (
+        <div className="ws-tabs" role="group" aria-label="Panels">
+          {([["text", "Text"], ["findings", `Findings (${spans.length})`]] as const).map(([id, label]) => (
+            <button key={id} type="button" className="nav-link" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+          ))}
+        </div>
+      )}
+      <div className="workspace" data-tab={tab} data-list={scanned && listOpen} data-settings={settingsOpen ? "open" : "closed"} data-colors={colors ? "on" : "off"} data-scanned={scanned ? "1" : "0"}>
+        <section id="ws-settings" className="ws-left space-y-4 p-4" aria-label="Document settings">
+          <div className="flex items-center gap-2">
+            <h2 className="font-semibold">Advanced settings</h2>
+            <button type="button" className="btn btn-ghost btn-sm ml-auto" onClick={() => showSettings(false)}>Close settings</button>
           </div>
           {settings}
           {termLists}
@@ -436,17 +459,20 @@ export default function RedactPage() {
 
         <section className="ws-main min-w-0 space-y-2" aria-label="Document" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
           onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) onFile(f); }}>
+          {!reviewing && purpose}
           <div className="ws-toolbar card flex flex-wrap items-center gap-2 p-2" role="toolbar" aria-label="Document tools">
+            <button type="button" className="btn btn-sm" aria-expanded={settingsOpen} aria-controls="ws-settings" onClick={() => showSettings(!settingsOpen)}>Settings</button>
             {fileInput}
             {!text && <button type="button" className="btn btn-sm" onClick={() => resetDoc(SAMPLE_TEXT, SAMPLE_NAME)}>Try a sample</button>}
-            <fieldset disabled={!reviewing} className="ml-auto flex min-w-0 flex-wrap items-center gap-2 disabled:opacity-50">
+            {reviewing && <fieldset className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
               <button type="button" className="btn btn-sm" onClick={() => dispatch({ type: "undo" })} disabled={!review.past.length}>Undo</button>
               <Segmented label="Show" value={view} onChange={setView} options={[{ id: "review", label: "Original" }, { id: "output", label: "Redacted" }, { id: "diff", label: "Side by side" }]} />
               <button type="button" className="btn btn-sm" onClick={openSearch}>Find &amp; redact</button>
               <button type="button" className="ws-listbtn btn btn-sm" aria-pressed={listOpen} onClick={() => setListOpen((v) => !v)}>Findings list</button>
-            </fieldset>
+            </fieldset>}
             <button type="button" className="ws-help btn btn-ghost btn-sm" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts">?</button>
           </div>
+          {docBar}
           {reviewing && (
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Redact by category">
               <h2 className="sr-only">{accepted.length} of {spans.length} found items redacted</h2>
@@ -486,7 +512,7 @@ export default function RedactPage() {
               </span>
               <span className="ml-auto flex flex-wrap items-center gap-2">
                 {scan && scan.domain !== policy.domain && <span className="badge badge-warn" role="status">Document type changed: press Redact again to apply it</span>}
-                {reviewing && result ? leakBadge : <span className="text-xs muted">{optionsSummary}</span>}
+                {reviewing && result && leakBadge}
               </span>
             </div>
             {reviewing && leakAlert}
@@ -501,11 +527,11 @@ export default function RedactPage() {
           </div>
         </section>
 
-        <aside className="ws-right" aria-label="Findings">
-          {scanned
-            ? <div className="flex min-h-0 flex-1 flex-col">{sidebarEl}</div>
-            : lookFor}
-        </aside>
+        {scanned && (
+          <aside className="ws-right" aria-label="Findings">
+            <div className="flex min-h-0 flex-1 flex-col">{sidebarEl}</div>
+          </aside>
+        )}
       </div>
       {shortcuts}
     </>

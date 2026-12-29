@@ -29,6 +29,7 @@ function body(text: string, mode: DetectMode, o: Options, domain: Domain) {
 async function fail(r: Response): Promise<never> {
   let detail = `${r.status}`;
   try { const j = await r.json(); if (typeof j.detail === "string") detail = j.detail; } catch { /* no body */ }
+  if ((r.status === 429 || r.status === 413) && / (here|today)\b|tomorrow/.test(detail)) throw new Error(detail);   // free-tier limits explain themselves
   if (r.status === 429) throw new Error("Too many requests. Wait a minute and try again, or switch to on-device processing.");
   if (r.status === 401) throw new Error("The server did not accept this site's API key. Check NEXT_PUBLIC_API_KEY in the Vercel project settings.");
   if (r.status === 413) throw new Error("This document is too large for the server.");
@@ -81,6 +82,7 @@ export async function extractOnServer(file: File, includeAttachments = false, si
   if (!r.ok) {
     let detail = "";
     try { detail = (await r.json()).detail ?? ""; } catch { /* no body */ }
+    if (r.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
     throw new Error(r.status === 415 ? `This file could not be read${detail ? `: ${detail}` : ""}.` : r.status === 413 ? "This file is too large." : "The server could not read this file.");
   }
   return (await r.json()) as Extracted;

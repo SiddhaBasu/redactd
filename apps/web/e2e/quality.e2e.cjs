@@ -2,7 +2,7 @@
 //  * axe-core: no WCAG 2.2 A/AA violations on every page and state, at 1280 px and 360 px, light and dark
 //  * 1 MB document (~10k findings): stage-by-stage progress over SSE, then no long task over 100 ms while scrolling
 const { chromium } = require("playwright");
-const { loadSample, setOptions, scanButton } = require("./ui.cjs");
+const { loadSample, openSettings, closeSettings, setOptions, scanButton } = require("./ui.cjs");
 const fs = require("fs"), path = require("path"), assert = require("assert/strict");
 const BASE = process.env.BASE_URL || "http://127.0.0.1:3000";
 const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -36,7 +36,7 @@ async function axe(p, label) {
     violations.push(...await axe(p, `/redact empty ${tag}`));
     const scan = await loadSample(p);
     const panel = async (name) => { const b = p.getByRole("group", { name: "Panels" }).getByRole("button", { name }); if (await b.isVisible()) await b.click(); };
-    await panel("Settings"); violations.push(...await axe(p, `/redact settings panel ${tag}`)); await panel("Text");
+    await openSettings(p); violations.push(...await axe(p, `/redact settings panel ${tag}`)); await closeSettings(p);
     await setOptions(p, { mode: "Fast" }); await scan.click();
     await p.getByText("Leak check passed").waitFor();
     await p.getByTestId("viewer").focus(); await p.keyboard.press("j"); await p.keyboard.press("x");

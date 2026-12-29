@@ -86,7 +86,7 @@ export default function Home() {
             <div className="space-y-4">
               <h2 className="display text-3xl">We cannot show you your documents later, because we do not keep them.</h2>
               <p className="muted">The policy, your custom terms and every review decision stay in your browser. Restore keys are encrypted on your device with PBKDF2-SHA256 and AES-256-GCM.</p>
-              <Link href="/privacy" className="btn btn-lg" style={{ background: "transparent", color: "var(--ink-fg)", borderColor: "color-mix(in srgb, var(--ink-fg) 35%, transparent)" }}>Read the data policy</Link>
+              <Link href="/privacy" className="btn btn-lg" style={{ background: "transparent", color: "var(--ink-fg)", borderColor: "color-mix(in srgb, var(--ink-fg) 35%, transparent)" }}>Read the privacy policy</Link>
             </div>
             <ul className="grid gap-3 sm:grid-cols-2">
               {[["In memory only", "Text is scanned in memory and discarded. Never written to disk or logs."],
@@ -107,7 +107,7 @@ export default function Home() {
         <div className="grid gap-10 lg:grid-cols-[1fr_1.6fr]">
           <div>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight">Questions, answered</h2>
-            <p className="mt-3 muted">Anything else? The <Link href="/privacy" className="link">data policy</Link> covers every detail of what happens to your data.</p>
+            <p className="mt-3 muted">Anything else? The <Link href="/privacy" className="link">privacy policy</Link> covers every detail of what happens to your data.</p>
           </div>
           <div className="faq divide-y" style={{ borderColor: "var(--border)" }}>
             {faq.map(([q, a]) => (

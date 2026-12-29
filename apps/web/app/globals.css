@@ -14,6 +14,7 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -8px rgb(0 0 0 / 0.55);
   --shadow-lg: 0 30px 70px -20px rgb(0 0 0 / 0.75);
   --radius: 10px; --row: 26px;
+  --hl-bg: color-mix(in srgb, #8b93ff 24%, transparent); --hl-bd: #8b93ff;
   --font-display: var(--f-sans), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--f-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -79,7 +80,7 @@ html { scroll-behavior: smooth; }
   .faq summary::-webkit-details-marker { display: none; }
   .faq summary::after { content: "+"; font-weight: 400; font-size: 1.25rem; line-height: 1; color: var(--muted); }
   .faq details[open] summary::after { content: "–"; }
-  /* workspace: settings rail | document (original beside what they receive) | findings list on demand.
+  /* workspace: [settings rail] | document (original beside what they receive) | [findings list].
      Below 1100px the three become tabs. */
   .workspace { --ws-body: max(320px, calc(100vh - 21.75rem)); display: grid; gap: .75rem; align-items: start; padding: .75rem; grid-template-columns: minmax(0, 1fr); }
   .ws-tabs { display: flex; gap: .25rem; padding: .5rem .75rem 0; }
@@ -98,6 +99,10 @@ html { scroll-behavior: smooth; }
     .ws-toolbar .seg > button { padding-inline: .5rem; }
     .ws-toolbar .ws-help { display: none; }
   }
+  /* before a scan the Redact button must be on screen under the purpose choice and the text box */
+  .workspace[data-scanned="0"] .ws-fill { height: max(200px, calc(100vh - 29rem)); }
+  .ws-purpose { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+  .ws-purpose .choice { text-align: center; }
   .ws-fill { display: block; width: 100%; height: var(--ws-body); resize: none; }
   .ws-editor { font-size: .9375rem; line-height: 1.7; padding: .9rem 1.1rem; }
   .ws-editor.mono { font-size: 13px; }
@@ -114,9 +119,14 @@ html { scroll-behavior: smooth; }
   }
   @media (min-width: 1100px) {
     .ws-tabs { display: none; }
-    .workspace { grid-template-columns: 15.5rem minmax(0, 1fr); gap: 1rem; padding: 0 1rem 0 0; }
-    .workspace[data-list="true"] { grid-template-columns: 15.5rem minmax(0, 1fr) 19rem; }
+    .workspace { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 0 1rem; }
+    .workspace[data-scanned="0"] { grid-template-columns: minmax(0, 60rem); justify-content: center; }
+    .workspace[data-list="true"] { grid-template-columns: minmax(0, 1fr) 19rem; }
     .workspace[data-list="false"] > .ws-right { display: none; }
+    .workspace[data-settings="closed"] > .ws-left { display: none; }
+    .workspace[data-settings="open"] { grid-template-columns: 15.5rem minmax(0, 1fr); padding-left: 0; }
+    .workspace[data-settings="open"][data-scanned="0"] { grid-template-columns: 15.5rem minmax(0, 60rem); justify-content: start; }
+    .workspace[data-settings="open"][data-list="true"] { grid-template-columns: 15.5rem minmax(0, 1fr) 19rem; }
     .workspace > :is(.ws-main, .ws-right) { padding-top: .75rem; }
     .ws-left { height: calc(100vh - 4rem); overflow: auto; position: sticky; top: 4rem; border-width: 0 1px 0 0; border-radius: 0; }
     .ws-right { position: sticky; top: 4rem; height: calc(100vh - 4.5rem); min-height: 480px; overflow: auto; }
@@ -179,6 +189,9 @@ html { scroll-behavior: smooth; }
   .t-demo { --bg-t: var(--t-demo-bg); --fg-t: var(--t-demo-fg); --bd: var(--t-demo-bd); }
   .t-health { --bg-t: var(--t-health-bg); --fg-t: var(--t-health-fg); --bd: var(--t-health-bd); }
   .t-custom { --bg-t: var(--t-custom-bg); --fg-t: var(--t-custom-fg); --bd: var(--t-custom-bd); }
+  /* one highlight colour unless "Colour findings by type" is on */
+  .workspace[data-colors="off"] { --t-name-bg: var(--hl-bg); --t-name-fg: var(--fg); --t-name-bd: var(--hl-bd); --t-contact-bg: var(--hl-bg); --t-contact-fg: var(--fg); --t-contact-bd: var(--hl-bd); --t-address-bg: var(--hl-bg); --t-address-fg: var(--fg); --t-address-bd: var(--hl-bd); --t-gov-bg: var(--hl-bg); --t-gov-fg: var(--fg); --t-gov-bd: var(--hl-bd); --t-fin-bg: var(--hl-bg); --t-fin-fg: var(--fg); --t-fin-bd: var(--hl-bd); --t-secret-bg: var(--hl-bg); --t-secret-fg: var(--fg); --t-secret-bd: var(--hl-bd); --t-network-bg: var(--hl-bg); --t-network-fg: var(--fg); --t-network-bd: var(--hl-bd); --t-date-bg: var(--hl-bg); --t-date-fg: var(--fg); --t-date-bd: var(--hl-bd); --t-org-bg: var(--hl-bg); --t-org-fg: var(--fg); --t-org-bd: var(--hl-bd); --t-demo-bg: var(--hl-bg); --t-demo-fg: var(--fg); --t-demo-bd: var(--hl-bd); --t-health-bg: var(--hl-bg); --t-health-fg: var(--fg); --t-health-bd: var(--hl-bd); --t-custom-bg: var(--hl-bg); --t-custom-fg: var(--fg); --t-custom-bd: var(--hl-bd); }
+  .workspace[data-colors="off"] .swatch { display: none; }
   .swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; background: var(--bg-t); box-shadow: inset 0 0 0 1.5px var(--bd); flex: none; }
   .chip { display: inline-flex; align-items: center; gap: .3rem; border-radius: 6px; padding: 0 .4rem; font-size: .75rem; font-weight: 650; background: var(--bg-t); color: var(--fg-t); box-shadow: inset 0 0 0 1px var(--bd); }
 }
