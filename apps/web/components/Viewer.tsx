@@ -6,7 +6,7 @@
 // Accessibility: the viewer is one tab stop. j/k (or arrows) move a virtual focus between findings; the focused
 // finding is announced through aria-activedescendant and described in the popover (role="status").
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { firstSpanAfter, rowAt, wrapRows, type Rows } from "../lib/layout";
+import { firstSpanAfter, rowAt, wrapRows, type Metrics, type Rows } from "../lib/layout";
 import { SOURCE_NAMES, TYPE_INFO, TYPES } from "../lib/labels";
 import type { PiiType, ReviewSpan } from "../lib/types";
 import { typeClass } from "./ui";
@@ -22,21 +22,41 @@ interface Props {
   hidden: Set<PiiType>; dim?: (s: ReviewSpan) => boolean;
   onFocus: (id: number) => void; onToggle: (id: number) => void; onToggleValue: (id: number) => void; onRetype: (id: number, t: PiiType) => void; onRemove: (id: number) => void;
   sameValueCount: (id: number) => number; height?: string;
+  /** monospace for column-aligned documents; otherwise the text font, with widths measured */
+  mono?: boolean;
   /** redraw the minimap when the highlight colours change */
   colorKey?: boolean;
 }
 
-function useCharWidth(): [React.RefObject<HTMLSpanElement | null>, number] {
+/** Width of one character (monospace) or of each code point (proportional), measured in the viewer's own font. */
+function useFontMetrics(mono: boolean): [React.RefObject<HTMLSpanElement | null>, number, (cp: number) => number, (s: string) => number] {
   const ref = useRef<HTMLSpanElement>(null);
-  const [w, setW] = useState(7.8);
+  const [font, setFont] = useState({ w: 7.8, css: "", rep: "", n: 0 });
   useLayoutEffect(() => {
-    const measure = () => { const el = ref.current; if (el) { const cw = el.getBoundingClientRect().width / 40; if (cw > 2) setW(cw); } };
+    const measure = () => {
+      const el = ref.current;
+      if (!el) return;
+      const cs = getComputedStyle(el), cw = el.getBoundingClientRect().width / 40;
+      const monoFamily = cs.getPropertyValue("--font-mono").trim() || "monospace";
+      setFont((f) => ({ w: cw > 2 ? cw : f.w, css: `${cs.fontSize} ${cs.fontFamily}`, rep: `600 12px ${monoFamily}`, n: f.n + 1 }));
+    };
     measure();
     document.fonts?.ready.then(measure).catch(() => {});
-    document.fonts?.addEventListener("loadingdone", measure);   // the mono web font may arrive after first paint
+    document.fonts?.addEventListener("loadingdone", measure);   // web fonts may arrive after first paint
     return () => document.fonts?.removeEventListener("loadingdone", measure);
-  }, []);
-  return [ref, w];
+  }, [mono]);
+  const [advance, repWidth] = useMemo(() => {
+    const g = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+    const measureIn = (f: string, s: string) => { if (!g || !f) return s.length * 8; g.font = f; g.fontKerning = "none"; return g.measureText(s).width; };
+    const cache = new Map<number, number>();
+    const adv = (cp: number) => {
+      let w = cache.get(cp);
+      if (w === undefined) { w = cp === 9 ? 4 * measureIn(font.css, " ") : measureIn(font.css, String.fromCodePoint(cp)); cache.set(cp, w); }
+      return w;
+    };
+    return [adv, (s: string) => measureIn(font.rep, s)];
+  }, [font]);
+  return [ref, font.w, advance, repWidth];
 }
 
 const Row = memo(function Row({ text, a, b, top, spans, i0, focus, hidden, dim, replacements, side }: {
@@ -71,7 +91,8 @@ const Row = memo(function Row({ text, a, b, top, spans, i0, focus, hidden, dim, 
 export const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(p, ref) {
   const { text, spans, focus, mode } = p;
   const scroller = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
-  const [probe, charW] = useCharWidth();
+  const mono = !!p.mono;
+  const [probe, charW, advance, repWidth] = useFontMetrics(mono);
   const [size, setSize] = useState({ w: 800, h: 480 });
   const [scrollTop, setScrollTop] = useState(0);
   const raf = useRef(0);
@@ -84,8 +105,24 @@ export const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(p, ref) {
   }, []);
 
   const paneW = mode === "diff" ? Math.floor(size.w / 2) : size.w;
-  const cols = Math.max(20, Math.floor((paneW - PAD_X * 2 - 2) / charW));
-  const rows = useMemo(() => wrapRows(text, cols), [text, cols]);
+  const room = paneW - PAD_X * 2 - 6;
+  const cols = mono ? Math.max(20, Math.floor(room / charW)) : Math.max(120, Math.floor(room));
+  // where the output is shown beside or instead of the original, leave room for replacements longer than their values
+  const reps = mode === "review" ? undefined : p.replacements;
+  const metrics = useMemo<Metrics | undefined>(() => {
+    const extra = new Map<number, number>();
+    if (reps) for (const s of spans) {
+      const r = reps[s.id];
+      if (!r) continue;
+      let d = 0;
+      if (mono) d = Math.max(0, r.length - (s.end - s.start));
+      else { let w = 0; for (let i = s.start; i < s.end; i++) w += advance(text.charCodeAt(i)); d = Math.max(0, repWidth(r) - w); }
+      if (d) extra.set(s.start, d);
+    }
+    if (mono) return extra.size ? { advance: () => 1, extra: (i) => extra.get(i) ?? 0 } : undefined;
+    return { advance, extra: (i) => extra.get(i) ?? 0 };
+  }, [mono, advance, repWidth, reps, spans, text]);
+  const rows = useMemo(() => wrapRows(text, cols, metrics), [text, cols, metrics]);
   const total = rows.count * ROW_H;
 
   const onScroll = useCallback(() => {
@@ -139,10 +176,12 @@ export const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(p, ref) {
   // ---- popover for the focused finding
   const f = focus >= 0 ? spans[focus] : undefined;
   let pop: ReactNode = null;
-  if (f && mode === "review") {
+  if (f && mode !== "output") {
     const r = rowAt(rows, f.start);
-    const col = f.start - rows.start[r];
-    const left = Math.max(8, Math.min(size.w - POP_W - 24, PAD_X + col * charW - 12));
+    let x = 0;
+    if (mono) x = (f.start - rows.start[r]) * charW;
+    else for (let i = rows.start[r]; i < f.start; i++) x += advance(text.charCodeAt(i));
+    const left = Math.max(8, Math.min(size.w - POP_W - 24, PAD_X + x - 12));
     const below = (r + 1) * ROW_H + 6;
     pop = <FindingPopover span={f} value={text.slice(f.start, f.end)} style={{ top: below, left, width: Math.min(POP_W, size.w - 16) }} same={p.sameValueCount(f.id)}
       onToggle={() => p.onToggle(f.id)} onToggleValue={() => p.onToggleValue(f.id)} onRetype={(t) => p.onRetype(f.id, t)} onRemove={() => p.onRemove(f.id)} />;
@@ -191,11 +230,11 @@ export const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(p, ref) {
   return (
     // fits short documents; while the detail card is open there is room below the last line for it
     <div className="relative flex" style={{ height: p.height ?? `min(62vh, 640px, ${Math.max(120, total + (pop ? 230 : 18))}px)` }}>
-      <span ref={probe} aria-hidden="true" className="doc pointer-events-none invisible absolute">{"0".repeat(40)}</span>
+      <span aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0 h-0 w-0 overflow-hidden"><span ref={probe} className={`doc ${mono ? "doc-mono" : ""} absolute whitespace-nowrap`}>{"0".repeat(40)}</span></span>
       <div ref={scroller} onScroll={onScroll} onClick={onClick} tabIndex={0} role="group" data-testid="viewer"
         aria-label={`Document with ${spans.length} findings. Press j or k to move between findings, x to redact or keep, question mark for all shortcuts.`}
         aria-activedescendant={f ? `f-${f.id}` : undefined}
-        className="doc relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-l-lg" style={{ background: "var(--surface)", border: "1px solid var(--border)", overscrollBehavior: "contain" }}>
+        className={`doc ${mono ? "doc-mono" : ""} relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-l-lg`} style={{ background: mode === "diff" ? "linear-gradient(90deg, var(--surface) 50%, var(--surface-2) 50%)" : "var(--surface)", border: "1px solid var(--border)", overscrollBehavior: "contain" }}>
         <div style={{ height: total + (pop ? 220 : 0), position: "relative" }}>
           {rendered}
           {pop}

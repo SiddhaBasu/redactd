@@ -9,7 +9,7 @@ import { finalize, leakCheck, render, replacementsFor } from "../../lib/redact";
 import { sealVault, passwordStrength } from "../../lib/vault";
 import { detectOnServer, extractOnServer, serverHealth } from "../../lib/api";
 import { DEFAULT_POLICY, loadPolicy, optionsFor, presetById, savePolicy, styleFor, type UserPolicy } from "../../lib/presets";
-import { emptyReview, rejectedKeys, reviewReducer, searchSpans, valueOf } from "../../lib/review";
+import { countsByType, emptyReview, rejectedKeys, reviewReducer, searchSpans, valueOf } from "../../lib/review";
 import { baseName, buildReport, redactedName, reportMarkdown } from "../../lib/report";
 import { EXAMPLES, SAMPLE_NAME, SAMPLE_TEXT } from "../../lib/sample";
 import { RULES_VERSION } from "../../lib/rules";
@@ -19,6 +19,7 @@ import { Viewer, type ViewerHandle } from "../../components/Viewer";
 import { Sidebar } from "../../components/Sidebar";
 import type { Where } from "../../components/DataPanel";
 import { ShortcutOverlay } from "../../components/Shortcuts";
+import { isColumnar } from "../../lib/layout";
 import { Progress, Segmented, Switch } from "../../components/ui";
 import { choosePreset, DOMAIN_IDS, PRESETS, parseTerms } from "../../lib/presets";
 
@@ -46,8 +47,6 @@ export default function RedactPage() {
   const [mode, setMode] = useState<DetectMode>("standard");   // Standard meets the latency target; Thorough is opt-in
   const [showMore, setShowMore] = useState(false), [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<"settings" | "text" | "findings">("text");   // which panel narrow screens show
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [colors, setColors] = useState(false);       // one highlight colour unless the user asks for colour by type
   const [where, setWhere] = useState<Where>("server");
   const [policy, setPolicyState] = useState<UserPolicy>(DEFAULT_POLICY);
   const [serverUp, setServerUp] = useState<boolean | null>(null);
@@ -70,6 +69,9 @@ export default function RedactPage() {
   const [addType, setAddType] = useState<PiiType>("NAME");
   const [search, setSearch] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
+  const [listOpen, setListOpen] = useState(false);    // the findings list beside the document (wide screens)
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [colors, setColors] = useState(false);       // one highlight colour unless the user asks for colour by type
   const [announce, setAnnounce] = useState("");
   // ---- output
   const [styleOverride, setStyleOverride] = useState<OutputStyle | null>(null);
@@ -134,6 +136,7 @@ export default function RedactPage() {
     const done = (raw: Span[], versions: Record<string, string>) => {
       setScan({ raw, ms: performance.now() - t0, versions: { ...versions, "rules (browser)": RULES_VERSION }, where, mode, domain: policy.domain });
       apply(raw, doc, policy); setProgress(null); setEditing(false); setTab("text");
+      setView(window.matchMedia("(min-width: 1100px)").matches ? "diff" : "review");   // side by side where it fits
       setAnnounce("Scan complete. Review the findings."); setTimeout(() => viewer.current?.focus(), 50);
     };
     setProgress({ stage: where === "server" ? "Sending" : "Starting", pct: 1 });
@@ -245,11 +248,13 @@ export default function RedactPage() {
 
   // ================================================================== building blocks
   const reviewing = scanned && !editing;   // the middle panel shows the findings view; otherwise the text editor
+  const columnar = useMemo(() => isColumnar(text, fileName), [text, fileName]);
+  const counts = useMemo(() => countsByType(spans), [spans]);
   const editorEl = text.length > 100_000
     ? <pre className="mono ws-fill overflow-auto rounded-lg border p-3 text-xs muted" style={{ borderColor: "var(--border)", background: "var(--surface)" }} aria-label="Start of the document">{text.slice(0, 20_000)}…</pre>
     : <>
         <label htmlFor="doc" className="sr-only">Document text</label>
-        <textarea id="doc" className="input mono ws-fill" placeholder="Drop a file here, or paste an email, contract, payroll record, statement, clinical note, chat log…" value={text} spellCheck={false}
+        <textarea id="doc" className={`input ws-fill ws-editor ${columnar ? "mono" : ""}`} placeholder="Drop a file here, or paste an email, contract, payroll record, statement, clinical note, chat log…" value={text} spellCheck={false}
           onChange={(e) => { setText(e.target.value.slice(0, MAX_BYTES)); setScan(null); }} />
       </>;
   const fileInput = (
@@ -277,7 +282,7 @@ export default function RedactPage() {
     </label>
   );
   const scanButton = (label?: string) => (
-    <button type="button" className="btn btn-primary" disabled={!text.trim() || !!progress} onClick={runScan}>{progress ? "Scanning…" : label ?? (scanned ? "Scan again" : "Scan for sensitive data")}</button>
+    <button type="button" className={`btn ${scanned ? "" : "btn-primary"}`} data-testid="scan" disabled={!text.trim() || !!progress} onClick={runScan}>{progress ? "Scanning…" : label ?? (scanned ? "Scan again" : "Scan for sensitive data")}</button>
   );
   const status = (<>{progress && <Progress pct={progress.pct} stage={progress.stage} onCancel={cancel} />}{error && <p className="alert alert-danger" role="alert">{error}</p>}</>);
   const field = (label: string, control: ReactNode, note?: ReactNode) => (
@@ -342,6 +347,14 @@ export default function RedactPage() {
     <div data-testid={reviewing ? "doc-bar" : undefined} className="flex flex-wrap items-center gap-2 text-sm">
       <span className="min-w-0 break-all font-medium">{fileName}</span>
       <span className="muted text-xs">{text.length.toLocaleString("en")} characters</span>
+      {reviewing && (
+        <label className="flex items-center gap-2">
+          <span className="muted">Redacting for</span>
+          <select className="input w-auto" aria-label="Redacting for" value={policy.presetId} onChange={(e) => setPolicy(choosePreset(policy, e.target.value))}>
+            {PRESETS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </label>
+      )}
       <span className="ml-auto flex gap-1">
         {reviewing && <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Edit text</button>}
         {scanned && editing && <button type="button" className="btn btn-sm" onClick={() => setEditing(false)}>Back to review</button>}
@@ -377,7 +390,7 @@ export default function RedactPage() {
   );
   const viewerEl = (
     <Viewer ref={viewer} text={text} spans={spans} focus={review.focus} mode={view} replacements={replacements} hidden={hidden} dim={dimFn}
-      height="var(--ws-body)" colorKey={colors}
+      height="var(--ws-body)" mono={columnar} colorKey={colors}
       onFocus={(id) => dispatch({ type: "focus", id })} onToggle={(id) => dispatch({ type: "toggle", id })} onToggleValue={(id) => dispatch({ type: "toggleValue", id })}
       onRetype={(id, t) => dispatch({ type: "retype", id, piiType: t })} onRemove={(id) => dispatch({ type: "remove", id })}
       sameValueCount={(id) => (spans[id] ? sameCount.get(valueOf({ text }, spans[id])) ?? 1 : 1)} />
@@ -389,7 +402,7 @@ export default function RedactPage() {
       onHide={(t) => setHidden((h) => { const n = new Set(h); if (n.has(t)) n.delete(t); else n.add(t); return n; })}
       onValue={(v, on) => dispatch({ type: "setValue", value: v, accepted: on })} />
   );
-  const diffHeader = view === "diff" && <div className="grid grid-cols-2 text-xs font-semibold muted"><div className="px-3">Original</div><div className="px-3">Redacted output</div></div>;
+  const diffHeader = view === "diff" && <div className="grid grid-cols-2 text-xs font-semibold uppercase tracking-wide muted" style={{ paddingRight: 14 }}><div className="px-3">Original · click a highlight to keep it</div><div className="px-3">What they receive</div></div>;
   const outputPre = (h: string) => result && (
     <pre className={`mono ${h} overflow-auto whitespace-pre-wrap break-words rounded-lg border p-3 text-[13px] leading-6`} style={{ borderColor: "var(--border)", background: "var(--surface)" }} tabIndex={0} aria-label="Redacted output preview" data-testid="output">
       {result.output.length > 20_000 ? result.output.slice(0, 20_000) + "\n… (preview shortened; the download is complete)" : result.output}
@@ -422,7 +435,7 @@ export default function RedactPage() {
   const announcer = <p className="sr-only" role="status" aria-live="polite">{announce}</p>;
   const shortcuts = help && <ShortcutOverlay onClose={() => setHelp(false)} />;
 
-  // ================================================================== layout: [settings] | text | findings once scanned
+  // ================================================================== layout: [settings] | document | [findings list]
   return (
     <>
       <h1 className="sr-only">Redact</h1>
@@ -434,8 +447,8 @@ export default function RedactPage() {
           ))}
         </div>
       )}
-      <div className="workspace" data-tab={tab} data-settings={settingsOpen ? "open" : "closed"} data-scanned={scanned ? "1" : "0"} data-colors={colors ? "on" : "off"}>
-        <section id="ws-settings" className="ws-left card space-y-4 p-4" aria-label="Document settings">
+      <div className="workspace" data-tab={tab} data-list={scanned && listOpen} data-settings={settingsOpen ? "open" : "closed"} data-colors={colors ? "on" : "off"} data-scanned={scanned ? "1" : "0"}>
+        <section id="ws-settings" className="ws-left space-y-4 p-4" aria-label="Document settings">
           <div className="flex items-center gap-2">
             <h2 className="font-semibold">Advanced settings</h2>
             <button type="button" className="btn btn-ghost btn-sm ml-auto" onClick={() => showSettings(false)}>Close settings</button>
@@ -455,21 +468,23 @@ export default function RedactPage() {
               <button type="button" className="btn btn-sm" onClick={() => dispatch({ type: "undo" })} disabled={!review.past.length}>Undo</button>
               <Segmented label="Show" value={view} onChange={setView} options={[{ id: "review", label: "Original" }, { id: "output", label: "Redacted" }, { id: "diff", label: "Side by side" }]} />
               <button type="button" className="btn btn-sm" onClick={openSearch}>Find &amp; redact</button>
+              <button type="button" className="ws-listbtn btn btn-sm" aria-pressed={listOpen} onClick={() => setListOpen((v) => !v)}>Findings list</button>
             </fieldset>}
             <button type="button" className="ws-help btn btn-ghost btn-sm" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts">?</button>
           </div>
           {docBar}
           {reviewing && (
-            <label className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="muted">Redacting for</span>
-              <select className="input w-auto" aria-label="Redacting for" value={policy.presetId} onChange={(e) => setPolicy(choosePreset(policy, e.target.value))}>
-                {PRESETS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </select>
-            </label>
-          )}
-          {reviewing && (
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold">{accepted.length} of {spans.length} found items redacted</h2>
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Redact by category">
+              <h2 className="sr-only">{accepted.length} of {spans.length} found items redacted</h2>
+              {TYPES.filter((t) => counts[t]).map((t) => {
+                const c = counts[t]!, all = c.on === c.n;
+                return (
+                  <button key={t} type="button" className={`cat t-${TYPE_INFO[t].token}`} aria-pressed={all} title={all ? `Keep all ${TYPE_INFO[t].label}` : `Redact all ${TYPE_INFO[t].label}`}
+                    onClick={() => dispatch({ type: "setType", piiType: t, accepted: !all })}>
+                    <span className="swatch" aria-hidden="true" />{TYPE_INFO[t].label} <span className="muted">{all ? c.n : `${c.on}/${c.n}`}</span>
+                  </button>
+                );
+              })}
               <span className="sr-only" data-testid="summary">{accepted.length} of {spans.length} findings will be redacted</span>
             </div>
           )}
@@ -485,6 +500,7 @@ export default function RedactPage() {
           <div className="rounded-xl" style={dragging ? { outline: "2px dashed var(--accent)", outlineOffset: 2 } : undefined}>
             {reviewing ? viewerEl : editorEl}
           </div>
+          {reviewing && addRow}
           {status}
           <div className="ws-actions card space-y-3 p-3" data-open={showMore}>
             <div className="flex flex-wrap items-center gap-2">
@@ -513,7 +529,7 @@ export default function RedactPage() {
 
         {scanned && (
           <aside className="ws-right" aria-label="Findings">
-            <div className="flex min-h-0 flex-1 flex-col">{sidebarEl}</div><div className="card p-3">{addRow}</div>
+            <div className="flex min-h-0 flex-1 flex-col">{sidebarEl}</div>
           </aside>
         )}
       </div>

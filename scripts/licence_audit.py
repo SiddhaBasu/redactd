@@ -29,8 +29,7 @@ REVIEWED = {
     "huggingface_hub": "Apache-2.0", "huggingface-hub": "Apache-2.0", "hf-xet": "Apache-2.0", "sentencepiece": "Apache-2.0", "regex": "Apache-2.0 AND CNRI-Python",
     "python-multipart": "Apache-2.0", "lxml": "BSD-3-Clause", "pillow": "MIT-CMU (HPND)", "packaging": "Apache-2.0 OR BSD-2-Clause", "idna": "BSD-3-Clause",
     # web fonts, unmodified, served from our origin; OFL-1.1 permits this with the licence text (apps/web/public/font-licences.txt)
-    "@fontsource-variable/source-sans-3": "OFL-1.1 font (Source Sans 3)",
-    "@fontsource/source-serif-4": "OFL-1.1 font (Source Serif 4)",
+    "@fontsource-variable/inter": "OFL-1.1 font (Inter)",
     "@fontsource/ibm-plex-mono": "OFL-1.1 font (IBM Plex Mono)",
     "caniuse-lite": "CC-BY-4.0: browser support data, attribution in THIRD_PARTY notices",
     "sharp": "Apache-2.0", "@img/sharp-libvips-linux-x64": "LGPL-3.0-or-later: prebuilt libvips, dynamically linked optional dependency of Next image optimisation; not used by this app (no next/image) and excluded from the client bundle",

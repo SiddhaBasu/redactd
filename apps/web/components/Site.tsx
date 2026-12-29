@@ -9,7 +9,8 @@ import { useEffect, useState, type ReactNode } from "react";
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="5" fill="var(--highlight)" />
+      <defs><linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--accent)" /><stop offset="1" stopColor="var(--teal)" /></linearGradient></defs>
+      <rect width="32" height="32" rx="8" fill="url(#logo-g)" />
       <rect x="7" y="9" width="11" height="3.2" rx="1.6" fill="var(--brand)" />
       <rect x="7" y="14.4" width="18" height="3.2" rx="1.6" fill="var(--brand)" opacity=".55" />
       <rect x="7" y="19.8" width="8" height="3.2" rx="1.6" fill="var(--brand)" />
@@ -35,7 +36,7 @@ export function SiteHeader() {
   const current = (href: string) => (path === href ? "page" : undefined);
   return (
     <header className="site-header">
-      <nav aria-label="Main" className="container-x flex h-16 items-center gap-2">
+      <nav aria-label="Main" className={`flex h-16 items-center gap-2 ${path === "/redact" ? "px-4" : "container-x"}`}>
         <Logo />
         <div className="ml-6 hidden items-center gap-1 md:flex">
           {NAV.map(([href, label]) => <Link key={href} href={href} className="nav-link" aria-current={current(href)}>{label}</Link>)}
