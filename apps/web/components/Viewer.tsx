@@ -22,6 +22,8 @@ interface Props {
   hidden: Set<PiiType>; dim?: (s: ReviewSpan) => boolean;
   onFocus: (id: number) => void; onToggle: (id: number) => void; onToggleValue: (id: number) => void; onRetype: (id: number, t: PiiType) => void; onRemove: (id: number) => void;
   sameValueCount: (id: number) => number; height?: string;
+  /** redraw the minimap when the highlight colours change */
+  colorKey?: boolean;
 }
 
 function useCharWidth(): [React.RefObject<HTMLSpanElement | null>, number] {
@@ -171,7 +173,7 @@ export const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(p, ref) {
       g.strokeStyle = css.getPropertyValue("--fg").trim() || "#000"; g.lineWidth = 1;
       g.strokeRect(0.5, Math.floor((scrollTop / total) * H) + 0.5, W - 1, Math.max(8, Math.floor((H / total) * H)));
     }
-  }, [spans, rows, size.h, scrollTop, total]);
+  }, [spans, rows, size.h, scrollTop, total, p.colorKey]);
 
   const mapJump = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const el = scroller.current!, rect = e.currentTarget.getBoundingClientRect();

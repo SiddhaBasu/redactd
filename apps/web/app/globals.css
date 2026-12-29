@@ -11,6 +11,7 @@
   --accent: #1e4fa8; --accent-fg: #ffffff; --accent-soft: #e4ecfb; --accent-soft-fg: #17397a; --focus: #1d4ed8;
   --brand: #0f1f3d; --highlight: #f2a900; --ink: #0f1f3d; --ink-fg: #f4f6fa; --ink-muted: #b3bdd4;
   --danger: #b42318; --danger-soft: #fde8e6; --danger-soft-fg: #7a1710; --warn-soft: #fdf0d5; --warn-soft-fg: #6b4200; --ok-soft: #dcf2e3; --ok-soft-fg: #14532d;
+  --hl-bg: #fdf0d5; --hl-bd: #a16207;
   --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 10px 30px -8px rgb(16 24 40 / 0.12);
   --shadow-lg: 0 2px 4px rgb(16 24 40 / 0.04), 0 30px 60px -20px rgb(15 31 61 / 0.25);
   --radius: 8px; --row: 24px;
@@ -83,7 +84,8 @@ html { scroll-behavior: smooth; }
   .faq summary::-webkit-details-marker { display: none; }
   .faq summary::after { content: "+"; font-weight: 400; font-size: 1.25rem; line-height: 1; color: var(--muted); }
   .faq details[open] summary::after { content: "–"; }
-  /* workspace: settings | text | findings. Below 1100px the three panels become tabs. */
+  /* workspace: [settings] | text | [findings]. Settings are closed until asked for; findings appear after a scan.
+     Below 1100px one panel shows at a time. */
   .workspace { --ws-body: max(360px, calc(100vh - 17rem)); display: grid; gap: .75rem; align-items: start; padding: .75rem; grid-template-columns: minmax(0, 1fr); }
   .ws-tabs { display: flex; gap: .25rem; padding: .5rem .75rem 0; }
   .ws-tabs > button[aria-pressed="true"] { color: var(--accent-fg); background: var(--accent); }
@@ -97,6 +99,10 @@ html { scroll-behavior: smooth; }
     .ws-toolbar .seg > button { padding-inline: .5rem; }
     .ws-toolbar .ws-help { display: none; }
   }
+  /* before a scan the Redact button must be on screen under the purpose choice and the text box */
+  .workspace[data-scanned="0"] .ws-fill { height: max(200px, calc(100vh - 29rem)); }
+  .ws-purpose { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+  .ws-purpose .choice { text-align: center; }
   .ws-fill { display: block; width: 100%; height: var(--ws-body); resize: none; }
   .ws-left .seg { display: flex; flex-wrap: wrap; }
   .ws-left .seg > button { flex: 1 1 auto; }
@@ -109,7 +115,11 @@ html { scroll-behavior: smooth; }
   }
   @media (min-width: 1100px) {
     .ws-tabs { display: none; }
-    .workspace { grid-template-columns: 17rem minmax(0, 1fr) 19rem; }
+    .workspace { grid-template-columns: minmax(0, 60rem); justify-content: center; }
+    .workspace[data-settings="closed"] > .ws-left { display: none; }
+    .workspace[data-scanned="1"] { grid-template-columns: minmax(0, 1fr) 19rem; }
+    .workspace[data-settings="open"] { grid-template-columns: 17rem minmax(0, 60rem); }
+    .workspace[data-settings="open"][data-scanned="1"] { grid-template-columns: 17rem minmax(0, 1fr) 19rem; }
     .ws-left { max-height: calc(100vh - 5.5rem); overflow: auto; position: sticky; top: 4.75rem; }
     .ws-right { position: sticky; top: 4.75rem; height: calc(100vh - 5.5rem); min-height: 480px; overflow: auto; }
   }
@@ -170,6 +180,14 @@ html { scroll-behavior: smooth; }
   .t-demo { --bg-t: var(--t-demo-bg); --fg-t: var(--t-demo-fg); --bd: var(--t-demo-bd); }
   .t-health { --bg-t: var(--t-health-bg); --fg-t: var(--t-health-fg); --bd: var(--t-health-bd); }
   .t-custom { --bg-t: var(--t-custom-bg); --fg-t: var(--t-custom-fg); --bd: var(--t-custom-bd); }
+  /* one highlight colour unless "Colour findings by type" is on */
+  .workspace[data-colors="off"] { --t-name-bg: var(--hl-bg); --t-name-fg: var(--fg); --t-name-bd: var(--hl-bd); --t-contact-bg: var(--hl-bg); --t-contact-fg: var(--fg); --t-contact-bd: var(--hl-bd);
+    --t-address-bg: var(--hl-bg); --t-address-fg: var(--fg); --t-address-bd: var(--hl-bd); --t-gov-bg: var(--hl-bg); --t-gov-fg: var(--fg); --t-gov-bd: var(--hl-bd);
+    --t-fin-bg: var(--hl-bg); --t-fin-fg: var(--fg); --t-fin-bd: var(--hl-bd); --t-secret-bg: var(--hl-bg); --t-secret-fg: var(--fg); --t-secret-bd: var(--hl-bd);
+    --t-network-bg: var(--hl-bg); --t-network-fg: var(--fg); --t-network-bd: var(--hl-bd); --t-date-bg: var(--hl-bg); --t-date-fg: var(--fg); --t-date-bd: var(--hl-bd);
+    --t-org-bg: var(--hl-bg); --t-org-fg: var(--fg); --t-org-bd: var(--hl-bd); --t-demo-bg: var(--hl-bg); --t-demo-fg: var(--fg); --t-demo-bd: var(--hl-bd);
+    --t-health-bg: var(--hl-bg); --t-health-fg: var(--fg); --t-health-bd: var(--hl-bd); --t-custom-bg: var(--hl-bg); --t-custom-fg: var(--fg); --t-custom-bd: var(--hl-bd); }
+  .workspace[data-colors="off"] .swatch { display: none; }
   .swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; background: var(--bg-t); box-shadow: inset 0 0 0 1.5px var(--bd); flex: none; }
   .chip { display: inline-flex; align-items: center; gap: .3rem; border-radius: 6px; padding: 0 .4rem; font-size: .75rem; font-weight: 650; background: var(--bg-t); color: var(--fg-t); box-shadow: inset 0 0 0 1px var(--bd); }
 }

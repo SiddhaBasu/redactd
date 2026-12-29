@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { firstSpanAfter, rowAt, wrapRows } from "./layout.ts";
 import { countsByType, emptyReview, needsReview, rejectedKeys, reviewReducer, searchSpans, type ReviewState } from "./review.ts";
-import { PRESETS, DEFAULT_POLICY, optionsFor, parseTerms, presetById, styleFor } from "./presets.ts";
+import { choosePreset, PRESETS, DEFAULT_POLICY, optionsFor, parseTerms, presetById, styleFor } from "./presets.ts";
 import { buildReport, redactedName, reportMarkdown } from "./report.ts";
 import { detectRules } from "./rules.ts";
 import { finalize, render } from "./redact.ts";
@@ -92,12 +92,12 @@ test("review: decisions survive a re-scan; needs-review queue is lowest confiden
 const raw = (): Span[] => { const t = SAMPLE_TEXT; return [...detectRules(t), span(t, "Priya Raman", "NAME"), span(t, "Daniel Okafor", "NAME"), span(t, "Boise", "ADDRESS"), span(t, "52-year-old", "DEMOGRAPHIC")]; };
 const run = (presetId: string, extra = {}) => { const policy = { ...DEFAULT_POLICY, presetId, ...extra }; const spans = finalize(SAMPLE_TEXT, raw(), optionsFor(policy)); return { spans, out: render(SAMPLE_TEXT, spans, styleFor(policy)).output }; };
 
-test("preset: Share with LLM keeps organisations and dates, uses reversible placeholders", () => {
+test("preset: Personal keeps organisations and dates, uses reversible placeholders", () => {
   const { out } = run("llm");
   assert.ok(out.includes("Royal Bank of Canada") && out.includes("March 3, 2026") && out.includes("Northgate Capital Partners"));
   assert.match(out, /\[NAME_1\]/); assert.ok(!out.includes("Priya") && !out.includes("0049821774471") && !out.includes("123-45-6789"));
 });
-test("preset: Legal production blocks everything", () => {
+test("preset: Legal blocks everything", () => {
   const { out, spans } = run("legal");
   assert.ok(!/\[[A-Z_]+(_\d+)?\]/.test(out) && out.includes("█".repeat(6)));
   for (const v of ["Royal Bank of Canada", "March 3, 2026", "Priya", "4111", "Boise"]) assert.ok(!out.includes(v), v);
@@ -114,7 +114,8 @@ test("preset: Standard redacts every category; keep-last-4, custom terms and all
   const { out } = run("standard", { keepLast4: true, customTerms: ["wire"], allowTerms: ["boise"] });
   assert.ok(out.includes("4471 (routing") && out.includes("1111 was also") && !out.includes("0049821774471") && !out.includes("4111 1111 1111"));
   assert.ok(out.includes("Boise") && !/\bwire\b/i.test(out) && out.includes("[CUSTOM_1]"));
-  assert.equal(presetById("nope").id, "standard"); assert.equal(PRESETS.length, 4);
+  assert.equal(presetById("nope").id, "standard"); assert.equal(PRESETS.length, 5);
+  assert.deepEqual(PRESETS.filter((x) => x.purpose).map((x) => x.name), ["Personal", "Workplace", "Legal", "Financial"]);
   assert.deepEqual(parseTerms(" Falcon , falcon\nx\nProject Kestrel;"), ["Falcon", "Project Kestrel"]);
 });
 
@@ -132,4 +133,11 @@ test("exported report has counts and versions but no values", () => {
 test("download name keeps the original extension", () => {
   assert.equal(redactedName("statement.md"), "statement.redacted.md"); assert.equal(redactedName("notes.txt"), "notes.redacted.txt");
   assert.equal(redactedName("data.CSV"), "data.redacted.csv"); assert.equal(redactedName("letter.docx"), "letter.redacted.txt"); assert.equal(redactedName(""), "document.redacted.txt");
+});
+
+test("preset: Financial keeps dates and the last 4 digits; leaving it restores full redaction", () => {
+  const fin = choosePreset(DEFAULT_POLICY, "financial");
+  assert.equal(fin.keepLast4, true);
+  assert.deepEqual(optionsFor(fin).excludeTypes, ["DATE"]);
+  assert.equal(choosePreset(fin, "standard").keepLast4, false);
 });
