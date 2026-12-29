@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "redactd: hide personal data before you send it",
+  "short_name": "redactd",
+  "version": "0.1.0",
+  "description": "Swap names, emails and account numbers for placeholders before pasting into an AI chat, then put them back in the reply.",
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage"],
+  "optional_host_permissions": ["https://redactd-api.fly.dev/*"],
+  "action": { "default_popup": "popup.html", "default_title": "redactd" },
+  "background": { "service_worker": "background.js" },
+  "commands": {
+    "redact-selection": { "suggested_key": { "default": "Alt+Shift+R" }, "description": "Redact the selected text" }
+  },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'" },
+  "minimum_chrome_version": "116"
+}

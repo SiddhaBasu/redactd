@@ -10,7 +10,7 @@ const rows: [string, string, string][] = [
   ["Policy, custom terms, allow-list", "Not sent. Applied in your browser.", "Saved in this browser's local storage."],
   ["Review decisions and redacted output", "Not sent. Produced in your browser.", "Produced in your browser."],
   ["Restore key and its password", "Not sent. Encrypted in your browser (PBKDF2-SHA256, AES-256-GCM).", "Same."],
-  ["Usage counts", "Size of the request, number of findings, mode, timing, and a salted hash of your IP address or API key. Deleted after 90 days.", "Nothing is recorded."],
+  ["Scan records", "Size of the request, number of findings, mode, timing, and a salted hash of your IP address or API key. Deleted after 90 days.", "None about your document. Only the anonymous totals below."],
 ];
 
 export default function Privacy() {
@@ -51,9 +51,17 @@ export default function Privacy() {
           <li>Automatic detection is not perfect. Always review the findings; use search-and-redact and custom terms for anything specific to you.</li>
           <li>Placeholders such as [NAME_1] are reversible by anyone who holds both the restore key file and its password. Keep them apart from the redacted file.</li>
           <li>If you lose the restore key or forget its password, nobody can recover the original values.</li>
-          <li>Word, PDF and Outlook files are converted to text on the server. Email attachments are listed by name; their content is read only if you ask.</li>
+          <li>PDF files are read and redrawn in your browser: the file is not uploaded, though in server mode its text is sent for scanning. Word and Outlook files are converted to text on the server. Email attachments are listed by name; their content is read only if you ask.</li>
         </ul>
       </section>
+      <Section title="Anonymous totals">
+        <p>To learn whether the site is used, we count how often a page is opened, a scan is run and a result is copied or downloaded. Each is only a name and a daily total: no cookie, no identifier, no IP address, nothing about your document. Your address is used for a moment to stop abuse of the counter and is not saved with it. Turn on “Do Not Track” or Global Privacy Control in your browser and nothing is sent.</p>
+      </Section>
+
+      <Section title="The browser extension">
+        <p>The redactd extension works inside your browser and keeps the list of replaced values in memory until you close the browser. It sends nothing unless you turn on “find names with our server”; then the text you redact is sent for scanning, held in memory and discarded, as described above.</p>
+      </Section>
+
       <Section title="Why we may use it">
         <p>We process your document only to do what you asked. We keep usage counts and short-lived rate-limit records because we have a legitimate interest in keeping the service running, affordable and protected from abuse.</p>
       </Section>

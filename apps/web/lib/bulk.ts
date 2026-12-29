@@ -48,7 +48,7 @@ export function buildBatch(input: ScannedDoc[], extraTerms: string[] = []): Batc
   return { docs: docs.map((d) => ({ ...d, spans: d.spans.map((s) => ({ ...s, type: type.get(valueOf(d.text, s))! })) })), values };
 }
 
-export interface BatchOutput { id: number; name: string; output: string; redacted: number; leaks: string[] }
+export interface BatchOutput { id: number; name: string; output: string; redacted: number; leaks: string[]; boxes: { start: number; end: number; label: string }[] }
 
 /** `kept` holds the values the user chose to leave visible. */
 export function renderBatch(batch: Batch, kept: Set<string>, style: OutputStyle): { outputs: BatchOutput[]; vault: Record<string, string> } {
@@ -57,6 +57,7 @@ export function renderBatch(batch: Batch, kept: Set<string>, style: OutputStyle)
   const outputs = batch.docs.map((d): BatchOutput => {
     const accepted = d.spans.filter((s) => !kept.has(valueOf(d.text, s)));
     const r = render(d.text, accepted, style, shared);
+    const placeholderOf = new Map(Object.entries(shared.vault).map(([p, v]) => [v, p]));
     const visible: [number, number][] = [];   // findings the user kept, in output coordinates: not leaks
     let delta = 0, k = 0;
     for (const s of d.spans) {
@@ -64,7 +65,9 @@ export function renderBatch(batch: Batch, kept: Set<string>, style: OutputStyle)
       else { const m = r.marks[k++]; if (m) delta = m[1] - s.end; }
     }
     const leaks = leakCheck(r.output, [...carried, ...accepted.map((s) => valueOf(d.text, s))], visible);
-    return { id: d.id, name: d.name, output: r.output, redacted: accepted.length, leaks };
+    // where each replacement goes in the original text, for drawing onto a PDF
+    const boxes = accepted.map((s) => ({ start: s.start, end: s.end, label: style === "block" ? "" : style === "label" ? `[${s.type}]` : placeholderOf.get(valueOf(d.text, s)) ?? "" }));
+    return { id: d.id, name: d.name, output: r.output, redacted: accepted.length, leaks, boxes };
   });
   return { outputs, vault: style === "placeholder" ? shared.vault : {} };
 }
@@ -75,7 +78,7 @@ export function outputNames(names: string[], numbered: boolean): string[] {
   return names.map((name, i) => {
     const file = name.split(/[\\/]/).pop() ?? "", dot = file.lastIndexOf(".");
     const raw = dot > 0 ? file.slice(dot + 1).toLowerCase() : "";
-    const ext = !raw || ["docx", "pdf", "msg"].includes(raw) ? "txt" : raw;
+    const ext = !raw || ["docx", "msg"].includes(raw) ? "txt" : raw;
     const base = numbered ? `document-${String(i + 1).padStart(width, "0")}` : (dot > 0 ? file.slice(0, dot) : file) || "document";
     let out = `${base}-redacted.${ext}`;
     for (let n = 2; used.has(out.toLowerCase()); n++) out = `${base}-redacted-${n}.${ext}`;

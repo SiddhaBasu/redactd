@@ -22,6 +22,8 @@ jobs:
         run: npm test
       - name: Build (includes Next lint + type validation)
         run: npx next build
+      - name: Browser extension (typecheck and build)
+        run: npx tsc -p ../extension/tsconfig.json && npm run extension
 
   python:
     if: github.event_name != 'deployment_status'

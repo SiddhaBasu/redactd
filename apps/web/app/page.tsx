@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CountVisit } from "../components/CountVisit";
 import { Charts } from "../components/Charts";
 import { Demo } from "../components/Demo";
 import { Reveal } from "../components/Reveal";
@@ -9,7 +10,7 @@ const teams: [string, string, string][] = [
   ["Finance", "Statements, payment files, disputes", "Checksum-verified card and account numbers; keep the last four."],
 ];
 const steps: [string, string][] = [
-  ["Add", "Paste text or open a file, up to 1 MB. Word, PDF and Outlook come back as text."],
+  ["Add", "Paste text or open a file, up to 1 MB. PDFs stay PDFs; Word and Outlook come back as text."],
   ["Check", "Every finding is highlighted. Keep, remove or add your own."],
   ["Send", "Download or copy. With placeholders, a password-protected key restores the originals."],
 ];
@@ -17,13 +18,14 @@ const faq: [string, string][] = [
   ["Do you store my documents?", "No. On our server, text is held in memory while it is scanned and then discarded. It is never written to disk, a database or a log. In browser mode it never leaves the tab."],
   ["Is my document sent to ChatGPT, Claude or any other AI service?", "No. Detection uses pattern rules and small open-weight models that we run ourselves, or that run in your browser. No hosted language model ever sees your documents."],
   ["Can I undo a redaction later?", "Yes, if you choose placeholders and download the restore key. The key is encrypted in your browser with your password; we never receive either, so a lost key or password cannot be recovered."],
-  ["Which file types are supported?", "Plain text, Markdown, CSV, JSON, XML, logs and email (.eml). Word, PDF and Outlook files are converted to text on the server first. The limit is 1 MB of text."],
+  ["Which file types are supported?", "Plain text, Markdown, CSV, JSON, XML, logs and email (.eml). PDFs are read in your browser and can be downloaded as redacted PDFs (up to 10 MB and 100 pages; scans are not supported yet). Word and Outlook files are converted to text on the server first. The limit is 1 MB of text."],
   ["Is automatic detection perfect?", "No detector is. That is why every finding is shown for review, why you can add terms and search-and-redact, and why the output is re-checked for leaks before you download it."],
 ];
 
 export default function Home() {
   return (
     <>
+      <CountVisit event="visit_home" />
       <div className="aurora">
         <section className="container-x grid items-center gap-10 py-14 lg:grid-cols-[1fr_1.1fr] lg:py-20">
           <div className="space-y-6">

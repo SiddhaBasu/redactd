@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Rea
 import { DOMAINS, TYPE_INFO, TYPES } from "../../lib/labels";
 import { finalize, leakCheck, render, replacementsFor } from "../../lib/redact";
 import { sealVault, passwordStrength } from "../../lib/vault";
+import { readPdf, redactPdf, type PdfDoc } from "../../lib/pdf";
+import { count } from "../../lib/analytics";
 import { detectOnServer, extractOnServer, serverHealth } from "../../lib/api";
 import { DEFAULT_POLICY, loadPolicy, optionsFor, presetById, savePolicy, styleFor, type UserPolicy } from "../../lib/presets";
 import { countsByType, emptyReview, rejectedKeys, reviewReducer, searchSpans, valueOf } from "../../lib/review";
@@ -30,9 +32,9 @@ const MODES: { id: DetectMode; name: string; note: string }[] = [
   { id: "standard", name: "Standard", note: "Rules plus a compact model: names, places, context." },
   { id: "thorough", name: "Thorough", note: "Adds a second model for the best recall. Recommended." },
 ];
-const BINARY = /\.(docx|pdf|msg)$/i, EMAIL = /\.eml$/i;
+const BINARY = /\.(docx|msg)$/i, PDF = /\.pdf$/i, EMAIL = /\.eml$/i;
 
-function download(name: string, data: string, type = "text/plain;charset=utf-8") {
+function download(name: string, data: string | Uint8Array<ArrayBuffer>, type = "text/plain;charset=utf-8") {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   document.body.appendChild(a); a.click(); a.remove();
@@ -77,6 +79,8 @@ export default function RedactPage() {
   const [styleOverride, setStyleOverride] = useState<OutputStyle | null>(null);
   const [password, setPassword] = useState("");
   const [leaks, setLeaks] = useState<string[] | null>([]);
+  const [pdf, setPdf] = useState<PdfDoc | null>(null);     // the loaded PDF; dropped when its text is edited
+  const [drawing, setDrawing] = useState("");
   const [copied, setCopied] = useState(false);
   const viewer = useRef<ViewerHandle>(null), searchBox = useRef<HTMLInputElement>(null), exportRef = useRef<HTMLElement>(null);
 
@@ -84,7 +88,7 @@ export default function RedactPage() {
   const scanned = scan !== null && review.text === text;
   const spans = scanned ? review.spans : NO_SPANS;   // a stable empty list: a fresh [] each render re-ran the leak-check effect forever
 
-  useEffect(() => { setPolicyState(loadPolicy()); setLoaded(true); try { setColors(localStorage.getItem("redactd.colors") === "1"); } catch { /* private mode */ } }, []);
+  useEffect(() => { count("visit_redact"); setPolicyState(loadPolicy()); setLoaded(true); try { setColors(localStorage.getItem("redactd.colors") === "1"); } catch { /* private mode */ } }, []);
   const chooseColors = (v: boolean) => { setColors(v); try { localStorage.setItem("redactd.colors", v ? "1" : "0"); } catch { /* keep in memory */ } };
   const showSettings = (v: boolean) => { setSettingsOpen(v); setTab(v ? "settings" : "text"); };
   useEffect(() => {
@@ -107,10 +111,18 @@ export default function RedactPage() {
   }, [scan, review, text, apply]);
 
   // ---- loading a document
-  const resetDoc = (t: string, name: string) => { setText(t); setFileName(name); setScan(null); setEditing(false); setError(null); setAttach(null); setView("review"); };
+  const resetDoc = (t: string, name: string) => { setPdf(null); setText(t); setFileName(name); setScan(null); setEditing(false); setError(null); setAttach(null); setView("review"); };
   async function onFile(f: File, includeAttachments = false) {
     setError(null);
     try {
+      if (PDF.test(f.name)) {          // read here in the browser: the file itself is never uploaded
+        setProgress({ stage: "Reading the PDF", pct: 30 });
+        const doc = await readPdf(new Uint8Array(await f.arrayBuffer()));
+        setProgress(null);
+        if (doc.text.length > MAX_BYTES) throw new Error("This PDF holds more than 1 MB of text.");
+        resetDoc(doc.text, f.name); setPdf(doc);
+        return;
+      }
       if (BINARY.test(f.name) || (EMAIL.test(f.name) && where === "server")) {
         if (where !== "server") throw new Error(`${f.name.split(".").pop()?.toUpperCase()} files are converted to text on the server. Switch to “On redactd servers”, or save the file as text first.`);
         if (f.size > 10_000_000) throw new Error("This file is larger than 10 MB.");
@@ -124,7 +136,7 @@ export default function RedactPage() {
       }
       if (f.size > MAX_BYTES) throw new Error(`This file is ${(f.size / 1e6).toFixed(2)} MB; the limit is 1 MB.`);
       const t = await f.text();
-      if (t.slice(0, 4000).includes(String.fromCharCode(0))) throw new Error("This looks like a binary file. Supported: text, CSV, JSON, XML, EML, and DOCX / PDF / MSG via the server.");
+      if (t.slice(0, 4000).includes(String.fromCharCode(0))) throw new Error("This looks like a binary file. Supported: text, CSV, JSON, XML, EML, and PDF, and DOCX / MSG via the server.");
       resetDoc(t, f.name);
     } catch (e) { setProgress(null); setError(e instanceof Error ? e.message : String(e)); }
   }
@@ -135,6 +147,7 @@ export default function RedactPage() {
     const doc = text, t0 = performance.now(), opts = optionsFor(policy);
     const done = (raw: Span[], versions: Record<string, string>) => {
       setScan({ raw, ms: performance.now() - t0, versions: { ...versions, "rules (browser)": RULES_VERSION }, where, mode, domain: policy.domain });
+      count(where === "server" ? "scan_server" : "scan_device");
       apply(raw, doc, policy); setProgress(null); setEditing(false); setTab("text");
       setView(window.matchMedia("(min-width: 1100px)").matches ? "diff" : "review");   // side by side where it fits
       setAnnounce("Scan complete. Review the findings."); setTimeout(() => viewer.current?.focus(), 50);
@@ -241,10 +254,22 @@ export default function RedactPage() {
   }
   async function copyOut() {
     if (!result) return;
-    try { await navigator.clipboard.writeText(result.output); setCopied(true); setAnnounce("Redacted text copied."); setTimeout(() => setCopied(false), 2000); }
+    try { await navigator.clipboard.writeText(result.output); count("copy"); setCopied(true); setAnnounce("Redacted text copied."); setTimeout(() => setCopied(false), 2000); }
     catch { setError("Copying was blocked by the browser. Use Download instead."); }
   }
   const leakFail = !!leaks?.length;
+  const asPdf = pdf && pdf.text === text ? pdf : null;
+  async function downloadPdf() {
+    if (!asPdf || !result) return;
+    setError(null);
+    try {
+      const boxes = accepted.map((s) => ({ start: s.start, end: s.end, label: style === "block" ? "" : replacements[spans.indexOf(s)] ?? "" }));
+      const bytes = await redactPdf(asPdf, boxes, (n, of) => setDrawing(`Page ${n} of ${of}`));
+      download(`${baseName(fileName)}.redacted.pdf`, bytes as Uint8Array<ArrayBuffer>, "application/pdf");
+      setAnnounce("Redacted PDF downloaded."); count("pdf_download");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setDrawing(""); }
+  }
 
   // ================================================================== building blocks
   const reviewing = scanned && !editing;   // the middle panel shows the findings view; otherwise the text editor
@@ -255,7 +280,7 @@ export default function RedactPage() {
     : <>
         <label htmlFor="doc" className="sr-only">Document text</label>
         <textarea id="doc" className={`input ws-fill ws-editor ${columnar ? "mono" : ""}`} placeholder="Drop a file here, or paste an email, contract, payroll record, statement, clinical note, chat log…" value={text} spellCheck={false}
-          onChange={(e) => { setText(e.target.value.slice(0, MAX_BYTES)); setScan(null); }} />
+          onChange={(e) => { setText(e.target.value.slice(0, MAX_BYTES)); setScan(null); setPdf(null); }} />
       </>;
   const fileInput = (
     <label className="btn btn-sm cursor-pointer">
@@ -409,7 +434,10 @@ export default function RedactPage() {
     </pre>
   );
   const styleSeg = <Segmented label="Output style" value={style} onChange={(s) => setStyleOverride(s)} options={[{ id: "placeholder", label: "Reversible [NAME_1]" }, { id: "label", label: "Labels [NAME]" }, { id: "block", label: "Blocks ████" }]} />;
-  const downloadBtn = result && <button type="button" className="btn btn-primary" disabled={leakFail || leaks === null} onClick={() => download(redactedName(fileName), result.output)}>Download</button>;
+  const downloadBtn = result && (<>
+    {asPdf && <button type="button" className="btn btn-primary" disabled={leakFail || leaks === null || !!drawing} onClick={downloadPdf}>{drawing || "Download PDF"}</button>}
+    <button type="button" className={`btn ${asPdf ? "" : "btn-primary"}`} disabled={leakFail || leaks === null} onClick={() => { download(redactedName(fileName), result.output); count("text_download"); }}>{asPdf ? "Text only" : "Download"}</button>
+  </>);
   const copyBtn = <button type="button" className="btn" disabled={leakFail || leaks === null} onClick={copyOut}>{copied ? "Copied ✓" : "Copy"}</button>;
   const reportBtns = (<>
     <button type="button" className="btn" onClick={() => download(`${baseName(fileName)}.redaction-report.md`, reportMarkdown(report()), "text/markdown;charset=utf-8")}>Download report</button>
@@ -496,6 +524,12 @@ export default function RedactPage() {
           )}
           {reviewing && searchForm}
           {attachAlert}
+          {asPdf && reviewing && (
+            <p className="alert alert-info text-xs" role="status">
+              The redacted PDF is a picture of each page, so nothing hidden survives and it cannot be searched. Comments and filled form fields are left out.
+              {asPdf.imagePages.length > 0 && <strong> Page{asPdf.imagePages.length === 1 ? "" : "s"} {asPdf.imagePages.slice(0, 12).join(", ")}{asPdf.imagePages.length > 12 ? "…" : ""} contain{asPdf.imagePages.length === 1 ? "s" : ""} pictures. Text inside pictures is not found or covered: check before sharing.</strong>}
+            </p>
+          )}
           {reviewing && diffHeader}
           <div className="rounded-xl" style={dragging ? { outline: "2px dashed var(--accent)", outlineOffset: 2 } : undefined}>
             {reviewing ? viewerEl : editorEl}

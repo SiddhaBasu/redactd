@@ -34,4 +34,4 @@ export function middleware(request: NextRequest) {
   res.headers.set("Content-Security-Policy", csp);
   return res;
 }
-export const config = { matcher: [{ source: "/((?!_next/static|_next/image|ort/|ort-gliner/|models/|favicon.ico).*)", missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }] }] };
+export const config = { matcher: [{ source: "/((?!_next/static|_next/image|ort/|ort-gliner/|pdfjs/|models/|favicon.ico).*)", missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }] }] };
