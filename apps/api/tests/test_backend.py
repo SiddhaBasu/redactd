@@ -322,3 +322,20 @@ def test_refusals_carry_cors_headers(c, setting):
     post()
     r = post()
     assert r.status_code == 429 and r.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+def test_chunked_body_over_the_limit_is_refused(c):
+    def gen():
+        for _ in range(12): yield b"a" * 1_000_000
+    assert c.post("/v1/detect", content=gen(), headers={"Content-Type": "application/json"}).status_code == 413
+
+def test_docx_zip_bomb_is_refused(c):
+    import io, zipfile
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z: z.writestr("word/document.xml", b" " * 40_000_000)
+    r = c.post("/v1/extract", files={"file": ("a.docx", b.getvalue())})
+    assert r.status_code == 415 and "unpacks" in r.json()["detail"]
+
+def test_ipv6_addresses_in_one_network_share_a_limit(c, setting):
+    setting("anon_rate_per_minute", 1); setting("trust_fly_client_ip", True)
+    post = lambda ip: c.post("/v1/detect", json={"text": "x", "mode": "rules"}, headers={"Fly-Client-IP": ip}).status_code
+    assert post("2001:db8:7:7::1") == 200 and post("2001:db8:7:7::2") == 429 and post("2001:db8:7:8::1") == 200

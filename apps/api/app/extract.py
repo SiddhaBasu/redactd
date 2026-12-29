@@ -5,12 +5,23 @@ Supported: plain text (.txt .md .log .xml ...), .csv / .json (returned unchanged
 Attachment CONTENT is never read unless the caller passes include_attachments=True (explicit user consent).
 """
 from __future__ import annotations
-import io, os
+import io, os, zipfile
 from email import policy
 from email.parser import BytesParser
 
 class Unsupported(Exception):
     pass
+
+# A .docx is a zip: a few hundred KB can unpack into gigabytes of XML. Check the declared sizes before parsing
+# (Python's zipfile never returns more than the declared size of an entry).
+MAX_XML_BYTES, MAX_UNPACKED_BYTES = 30_000_000, 100_000_000
+
+def _check_zip(data: bytes):
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        infos = z.infolist()
+    xml = sum(i.file_size for i in infos if not (i.filename.startswith("word/media/") and i.filename.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".tif", ".tiff", ".bmp", ".emf", ".wmf"))))
+    if xml > MAX_XML_BYTES or sum(i.file_size for i in infos) > MAX_UNPACKED_BYTES:
+        raise Unsupported("this file unpacks to more than the server accepts")
 
 TEXT_EXT = {".txt", ".md", ".log", ".xml", ".csv", ".tsv", ".json", ".jsonl", ".yaml", ".yml", ".html", ".htm", ".fix", ".swift", ".edi", ".mt940", ".sta"}
 
@@ -22,6 +33,7 @@ def _decode(data: bytes) -> str:
 
 def _docx(data: bytes) -> str:
     import docx
+    _check_zip(data)
     d = docx.Document(io.BytesIO(data)); out = []
     for sec in d.sections:
         for p in sec.header.paragraphs:

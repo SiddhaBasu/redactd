@@ -7,7 +7,7 @@ Privacy rules enforced here:
   * errors never echo document text back
 """
 from __future__ import annotations
-import asyncio, json, logging, os, sys, threading, time
+import asyncio, ipaddress, json, logging, os, sys, threading, time
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -17,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
+from starlette.formparsers import MultiPartParser
 
 from .config import settings, ROOT
 from . import db, obs
@@ -33,6 +34,9 @@ pipeline = Pipeline(settings.openmed_dir, settings.gliner_dir, settings.model_th
 run_slots = threading.BoundedSemaphore(settings.max_concurrent_runs)
 limiter = make_limiter()
 state = {"ready": set()}
+extract_slots = threading.BoundedSemaphore(2)      # parsing Word / PDF files is memory hungry: two at a time
+# Starlette writes uploads over 1 MB to a temporary file by default. Documents must never touch the disk.
+MultiPartParser.spool_max_size = settings.max_upload_bytes + 100_000
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -53,8 +57,12 @@ app = FastAPI(title="redactd API", version="0.2.0", lifespan=lifespan)
 MODE_WEIGHT = {"rules": 0, "standard": 1, "thorough": 7}     # relative compute cost, bench/out/speed.md
 
 def _client_ip(request: Request) -> str:
-    if settings.trust_fly_client_ip and request.headers.get("fly-client-ip"): return request.headers["fly-client-ip"]
-    return request.client.host if request.client else "?"
+    ip = (settings.trust_fly_client_ip and request.headers.get("fly-client-ip")) or (request.client.host if request.client else "?")
+    # One IPv6 user usually holds a whole /64 and can take a new address for every request: limit the /64.
+    try: a = ipaddress.ip_address(ip)
+    except ValueError: return ip
+    if a.version == 4: return ip
+    return str(a.ipv4_mapped) if a.ipv4_mapped else str(ipaddress.ip_network(f"{a}/64", strict=False))
 
 def _key_record(key: str):
     """-> (client_hash, per-minute limit, monthly quota) for a valid database key, else None."""
@@ -98,11 +106,35 @@ async def guard(request: Request, call_next):
     if request.url.path.startswith("/v1/") and request.method == "POST":
         if not limiter.allow(client, limit):
             r = JSONResponse({"detail": "rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"}); return done(r, client, auth)
-        if int(request.headers.get("content-length") or 0) > max(settings.max_chars * 4, settings.max_upload_bytes) + 10_000:
-            return done(JSONResponse({"detail": "request too large"}, status_code=413), client, auth)
         if quota is not None and await run_in_threadpool(db.chars_this_month, client) >= quota:
             return done(JSONResponse({"detail": "monthly quota exceeded"}, status_code=429), client, auth)
     return done(await call_next(request), client, auth)
+
+class BodyLimit:
+    """Refuses oversized request bodies by counting the bytes that arrive. Content-Length is absent on chunked
+    requests, so it cannot be relied on."""
+    def __init__(self, app): self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "POST": return await self.app(scope, receive, send)
+        limit = settings.max_upload_bytes if scope["path"] == "/v1/extract" else max(settings.max_chars * 4, settings.max_upload_bytes)
+        limit += 10_000
+        parts, size, more = [], 0, True
+        while more:
+            m = await receive()
+            if m["type"] != "http.request": return
+            parts.append(m.get("body", b"")); size += len(parts[-1]); more = m.get("more_body", False)
+            if size > limit:
+                return await JSONResponse({"detail": "request too large"}, status_code=413, headers={"Cache-Control": "no-store"})(scope, receive, send)
+        body = b"".join(parts); parts.clear(); sent = False
+        async def replay():
+            nonlocal body, sent
+            if sent: return await receive()
+            sent, out, body = True, body, b""
+            return {"type": "http.request", "body": out, "more_body": False}
+        await self.app(scope, replay, send)
+
+app.add_middleware(BodyLimit)
 
 # Added after `guard` so that it wraps it: without CORS headers the browser cannot read a 401/413/429 and reports
 # "could not reach the server" instead.
@@ -283,6 +315,10 @@ def model_file(model: str, path: str, request: Request):
         headers["Access-Control-Allow-Origin"] = origin; headers["Vary"] = "Origin"
     return FileResponse(full, media_type="application/octet-stream", headers=headers)
 
+def _extract(name, data, include_attachments):
+    with extract_slots:
+        return extract(name, data, include_attachments)
+
 @app.post("/v1/extract")
 async def extract_file(request: Request, file: UploadFile = File(...), include_attachments: bool = Form(False)):
     """Convert .docx / .eml / .msg / .pdf / .csv / .json / text to plain text, in memory. Returns the text to the
@@ -291,7 +327,7 @@ async def extract_file(request: Request, file: UploadFile = File(...), include_a
     data = await file.read(settings.max_upload_bytes + 1)
     if len(data) > settings.max_upload_bytes: raise HTTPException(413, "file too large")
     try:
-        text, meta = await run_in_threadpool(extract, file.filename or "", data, include_attachments)
+        text, meta = await run_in_threadpool(_extract, file.filename or "", data, include_attachments)
     except Unsupported as e:
         raise HTTPException(415, str(e))
     if len(text) > settings.max_chars: raise HTTPException(413, f"extracted text is {len(text)} characters; the limit is {settings.max_chars}")
