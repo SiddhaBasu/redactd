@@ -49,9 +49,6 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(title="redactd API", version="0.2.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_origin_regex=settings.allowed_origin_regex or None, allow_methods=["GET", "POST"],
-                   allow_headers=["Content-Type", "Authorization"], expose_headers=["X-Request-Id"], max_age=600)
-
 # ---------- auth, rate limit, metadata-only access log ----------
 MODE_WEIGHT = {"rules": 0, "standard": 1, "thorough": 7}     # relative compute cost, bench/out/speed.md
 
@@ -106,6 +103,11 @@ async def guard(request: Request, call_next):
         if quota is not None and await run_in_threadpool(db.chars_this_month, client) >= quota:
             return done(JSONResponse({"detail": "monthly quota exceeded"}, status_code=429), client, auth)
     return done(await call_next(request), client, auth)
+
+# Added after `guard` so that it wraps it: without CORS headers the browser cannot read a 401/413/429 and reports
+# "could not reach the server" instead.
+app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_origin_regex=settings.allowed_origin_regex or None, allow_methods=["GET", "POST"],
+                   allow_headers=["Content-Type", "Authorization"], expose_headers=["X-Request-Id"], max_age=600)
 
 @app.exception_handler(Exception)
 async def no_leak_errors(request: Request, exc: Exception):

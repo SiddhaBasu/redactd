@@ -470,12 +470,17 @@ export function finalize(text: string, raw: Span[], opts: Partial<Options> = {})
 // ---------------------------------------------------------------- render / restore / leak check (redactd/vault.py)
 export interface RenderResult { output: string; vault: Record<string, string>; /** [start, end) of each replacement in `output` */ marks: [number, number][] }
 
+/** Placeholder numbering. Passing one object to several render() calls gives a batch of documents the same
+ *  placeholder for the same value, and one vault that restores all of them. */
+export interface Numbering { vault: Record<string, string>; counters: Record<string, number>; seen: Map<string, string>; taken: Set<string> }
+export const numbering = (texts: string[]): Numbering => ({ vault: {}, counters: {}, seen: new Map(),
+  taken: new Set(texts.flatMap((t) => t.match(PLACEHOLDER) ?? [])) });   // placeholders already present must not be reused
+
 /** Replace each span. placeholder: reversible "[NAME_1]" (same value -> same placeholder); label: "[NAME]"; block: six full-block characters. */
-export function render(text: string, spans: Span[], style: OutputStyle = "placeholder"): RenderResult {
+export function render(text: string, spans: Span[], style: OutputStyle = "placeholder", shared: Numbering = numbering([text])): RenderResult {
   const merged = mergeSpans(text, spans);
-  const out: string[] = [], vault: Record<string, string> = {}, counters: Record<string, number> = {}, seen = new Map<string, string>();
+  const out: string[] = [], { vault, counters, seen, taken } = shared;
   const marks: [number, number][] = [];
-  const taken = new Set(text.match(PLACEHOLDER) ?? []);   // placeholders the document already contains must not be reused
   let last = 0, len = 0;
   for (const sp of merged) {
     const val = text.slice(sp.start, sp.end), key = sp.type + "\u0000" + val;

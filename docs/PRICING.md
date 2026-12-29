@@ -1,6 +1,6 @@
 # Server limits and pricing plan (proposal, December 2026)
 
-Nothing about pricing is built or published yet. Prices and third-party fees need checking before launch.
+Nothing about pricing is built or published yet. Bulk redaction is built (`/bulk`) and is free while in beta. Prices and third-party fees need checking before launch.
 
 ## Server cost and capacity
 
@@ -30,7 +30,7 @@ Caveats:
 
 ## Plans
 
-| | Free | Pro: $9/month or $79/year | Team: $19/user/month |
+| | Free | Pro: $5/month or $39/year | Team: $9/user/month |
 |---|---|---|---|
 | Single documents, review, restore key, removal report | yes | yes | yes |
 | On-device processing | unlimited | unlimited | unlimited |
@@ -46,16 +46,21 @@ Privacy features stay free: they are the reason to trust the product. API access
 For comparison, third-party listings put Redactable at $19/month for 15 documents, iDox.ai from $19/user/month and
 Acrobat Pro at about $20-30/user/month. These conflict in places; check the vendors' pages.
 
-Break-even: fixed costs of about $97/month (server $66, Vercel Pro $20, domain about $1, code signing about $10,
-unconfirmed). At a merchant-of-record fee of 5% + 50c, a $9 subscription nets about $8, so about 13 monthly
-subscribers cover it (about 16 if all pay annually).
+Fixed monthly costs: about $36 for web only (Vercel Pro $20, server capped at $15, domain about $1), or about $97
+with an always-on server ($66) and code signing for a Windows app (about $10, unconfirmed). A merchant of record takes
+about 5% + 50c, so a $5 month nets about $4.25 and a $39 year about $3.05 a month.
+
+| Subscribers to break even | $36/month costs | $97/month costs |
+|---|---:|---:|
+| Paying monthly | 9 | 23 |
+| Paying yearly | 12 | 32 |
 
 ## Features, in the order to build them
 
 | # | Feature | Size | Notes |
 |---|---|---|---|
 | 1 | PDF and DOCX output in the original format | Large | The biggest gap. PDF redaction must remove the underlying text, not draw over it. |
-| 2 | Bulk redaction | Medium | Start in the browser with on-device models: no server cost. |
+| 2 | Bulk redaction (built, free beta) | Medium | Runs in the browser by default: no processing cost. Word, PDF and Outlook still use the server. |
 | 3 | Accounts (Google sign-in) and payments | Medium | Only needed for paid plans. Free use stays without sign-up. Update the privacy policy. |
 | 4 | Installable web app (offline) | Small | Tests demand for desktop use cheaply. |
 | 5 | Windows app | Large | Wrap the web app (e.g. Tauri) with on-device models. Needs local DOCX/PDF reading and code signing. |

@@ -82,6 +82,7 @@ export async function extractOnServer(file: File, includeAttachments = false, si
   if (!r.ok) {
     let detail = "";
     try { detail = (await r.json()).detail ?? ""; } catch { /* no body */ }
+    if (r.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
     throw new Error(r.status === 415 ? `This file could not be read${detail ? `: ${detail}` : ""}.` : r.status === 413 ? "This file is too large." : "The server could not read this file.");
   }
   return (await r.json()) as Extracted;

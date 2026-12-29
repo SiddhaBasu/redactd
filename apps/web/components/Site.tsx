@@ -26,7 +26,7 @@ export function Logo() {
   );
 }
 
-const NAV: [string, string][] = [["/redact", "Redact"], ["/restore", "Restore"], ["/privacy", "Privacy"]];
+const NAV: [string, string][] = [["/redact", "Redact"], ["/bulk", "Bulk"], ["/restore", "Restore"], ["/privacy", "Privacy"]];
 
 export function SiteHeader() {
   const path = usePathname();
@@ -67,7 +67,7 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   const cols: [string, [string, string][]][] = [
-    ["Product", [["/redact", "Redact a document"], ["/restore", "Restore originals"], ["/#accuracy", "Accuracy"]]],
+    ["Product", [["/redact", "Redact a document"], ["/bulk", "Bulk redaction"], ["/restore", "Restore originals"], ["/#accuracy", "Accuracy"]]],
     ["Trust", [["/privacy", "Privacy policy"], ["/terms", "Terms of use"], ["/licences", "Licences"], ["/#privacy", "Where your data goes"], ["/#faq", "FAQ"]]],
   ];
   return (

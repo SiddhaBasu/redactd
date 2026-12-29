@@ -315,3 +315,10 @@ def test_old_usage_rows_are_purged(c):
     assert db.chars_this_month("purge-test") == 1
     db.purge_old_usage(now=time.time() + (db.USAGE_RETENTION_DAYS + 1) * 86400)
     assert db.chars_this_month("purge-test") == 0
+
+def test_refusals_carry_cors_headers(c, setting):
+    setting("anon_rate_per_minute", 1)
+    post = lambda: c.post("/v1/detect", json={"text": "x", "mode": "rules"}, headers={"Origin": "http://localhost:3000"})
+    post()
+    r = post()
+    assert r.status_code == 429 and r.headers["access-control-allow-origin"] == "http://localhost:3000"
