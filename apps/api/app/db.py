@@ -2,9 +2,10 @@
 
 Tables (schema managed by Alembic, see apps/api/alembic):
   usage_events  one row per request: salted client hash, endpoint, mode, character count, finding count, duration
+  daily_counts  anonymous totals: day, event name, number
   api_keys      SHA-256 hash of each key (the key itself is shown once at creation and never stored), name, quotas
 """
-import hashlib, secrets, time
+import hashlib, secrets, threading, time
 from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Index, func
 from sqlalchemy.orm import declarative_base, sessionmaker
 from .config import settings
@@ -26,6 +27,13 @@ class UsageEvent(Base):
     ms = Column(Float, nullable=False)
     __table_args__ = (Index("ix_usage_client_ts", "client", "ts"),)
 
+class DailyCount(Base):
+    """Anonymous usage totals: one row per day and event name. Nothing that identifies anyone."""
+    __tablename__ = "daily_counts"
+    day = Column(String(10), primary_key=True)
+    event = Column(String(32), primary_key=True)
+    n = Column(Integer, nullable=False, default=0)
+
 class ApiKey(Base):
     __tablename__ = "api_keys"
     id = Column(Integer, primary_key=True)
@@ -44,12 +52,25 @@ def init_db():
 USAGE_RETENTION_DAYS = 90       # stated in the privacy policy (apps/web/app/privacy/page.tsx)
 
 _purged = 0.0
+_count_lock = threading.Lock()
 
 def purge_old_usage(now: float | None = None):
     global _purged
     _purged = time.time()
     with Session() as s:
         s.query(UsageEvent).filter(UsageEvent.ts < (now or time.time()) - USAGE_RETENTION_DAYS * 86400).delete(); s.commit()
+
+def bump(event: str, day: str | None = None):
+    day = day or time.strftime("%Y-%m-%d", time.gmtime())
+    with _count_lock, Session() as s:
+        row = s.get(DailyCount, (day, event))
+        if row: row.n = DailyCount.n + 1
+        else: s.add(DailyCount(day=day, event=event, n=1))
+        s.commit()
+
+def counts(since: str) -> list[tuple[str, str, int]]:
+    with Session() as s:
+        return [(r.day, r.event, r.n) for r in s.query(DailyCount).filter(DailyCount.day >= since).order_by(DailyCount.day, DailyCount.event)]
 
 def client_id(raw: str) -> str:
     return hashlib.sha256((settings.ip_salt + raw).encode()).hexdigest()[:16]

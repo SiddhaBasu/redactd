@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>redactd</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<h1>redactd</h1>
+<label for="in">Paste your text, or the AI's reply</label>
+<textarea id="in" rows="6" spellcheck="false"></textarea>
+<div class="row">
+  <button id="redact" class="primary">Redact</button>
+  <button id="restore">Put originals back</button>
+</div>
+<p id="status" role="status"></p>
+<label for="out">Result</label>
+<textarea id="out" rows="6" readonly spellcheck="false"></textarea>
+<div class="row"><button id="copy" disabled>Copy</button><button id="forget">Forget originals</button></div>
+<hr>
+<label class="check"><input type="checkbox" id="server"> Find names too, using the redactd server</label>
+<p class="note" id="scope"></p>
+<label for="terms">Always hide these (one per line)</label>
+<textarea id="terms" rows="3" spellcheck="false"></textarea>
+<p class="note">Automatic detection misses things. Read the result before you send it. Text you have already typed into a website may have been seen by it: redact here first.</p>
+<script src="popup.js"></script>
+</body>
+</html>

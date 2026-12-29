@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { FEEDBACK_URL } from "../lib/site";
 
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
@@ -83,6 +84,7 @@ export function SiteFooter() {
             <h2 className="text-sm font-semibold">{h}</h2>
             <ul className="mt-3 space-y-2 text-sm">
               {links.map(([href, label]) => <li key={href}><Link href={href} className="muted hover:underline">{label}</Link></li>)}
+              {h === "Product" && <li><a href={FEEDBACK_URL} className="muted hover:underline" rel="noreferrer">Send feedback</a></li>}
             </ul>
           </div>
         ))}

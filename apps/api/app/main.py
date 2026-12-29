@@ -15,7 +15,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.formparsers import MultiPartParser
 
@@ -97,7 +97,7 @@ async def guard(request: Request, call_next):
         obs.event("request", request_id=rid, method=request.method, path=path, status=resp.status_code,
                   ms=round((time.perf_counter() - t0) * 1000, 1), client=client, auth=auth)
         return resp
-    if request.method == "OPTIONS" or request.url.path == "/health" or request.url.path.startswith("/models/"):
+    if request.method == "OPTIONS" or request.url.path in ("/health", "/v1/count") or request.url.path.startswith("/models/"):
         return done(await call_next(request))
     who = await run_in_threadpool(_identify, request)
     if isinstance(who, JSONResponse): return done(who)
@@ -217,6 +217,17 @@ def _charge(request: Request, body: DetectIn):
 @app.get("/health")
 def health():
     return {"status": "ok", "ready_modes": sorted(state["ready"]), "versions": pipeline.versions(), "sync_limit_chars": settings.sync_limit_chars}
+
+COUNTED = {"visit_home", "visit_redact", "visit_bulk", "scan_device", "scan_server", "copy", "text_download", "pdf_download", "bulk_scan", "zip_download"}
+
+@app.post("/v1/count", status_code=204)
+async def count(request: Request):
+    """One more of an event, for the day. The body is the event name. Its own rate limit, so that counting never
+    uses up anyone's scans; the address is used for that limit only and is not stored."""
+    event = (await request.body())[:40].decode("ascii", "replace")
+    if event in COUNTED and limiter.allow("count:" + db.client_id(_client_ip(request)), 30):
+        await run_in_threadpool(db.bump, event)
+    return Response(status_code=204)
 
 @app.post("/v1/detect")
 async def detect(body: DetectIn, request: Request):

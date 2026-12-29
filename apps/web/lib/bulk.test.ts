@@ -58,8 +58,8 @@ test("one value has one type across files", () => {
 });
 
 test("output names are numbered or unique, and binary formats become text", () => {
-  assert.deepEqual(outputNames(["Priya.pdf", "b.csv"], true), ["document-01-redacted.txt", "document-02-redacted.csv"]);
-  assert.deepEqual(outputNames(["a.txt", "../x/a.txt", "a.pdf"], false), ["a-redacted.txt", "a-redacted-2.txt", "a-redacted-3.txt"]);
+  assert.deepEqual(outputNames(["Priya.pdf", "b.csv"], true), ["document-01-redacted.pdf", "document-02-redacted.csv"]);
+  assert.deepEqual(outputNames(["a.txt", "../x/a.txt", "a.pdf"], false), ["a-redacted.txt", "a-redacted-2.txt", "a-redacted.pdf"]);
 });
 
 test("the report has counts and no values", () => {

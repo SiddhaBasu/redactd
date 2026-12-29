@@ -234,6 +234,8 @@ apps/web/public/models
 apps/web/tsconfig.tsbuildinfo
 apps/web/public/ort/
 apps/web/public/ort-gliner/
+apps/web/public/pdfjs/
+apps/extension/dist/
 apps/api/redactd.db
 bench/out/raw_*
 bench/out/report_gate_*
@@ -245,3 +247,4 @@ bench/out/preds/
 
 # autotune: generated documents, model caches, reports and history stay on the machine that ran them
 bench/out/tune/
+apps/extension/*.zip

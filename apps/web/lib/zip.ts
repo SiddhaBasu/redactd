@@ -1,4 +1,4 @@
-// A minimal ZIP writer: stored (uncompressed) entries with UTF-8 names. Text files only need this much.
+// A minimal ZIP writer: stored (uncompressed) entries with UTF-8 names. PDFs are already compressed, so this is enough.
 const TABLE = Uint32Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 export function crc32(data: Uint8Array): number {
   let c = 0xffffffff;
@@ -6,7 +6,7 @@ export function crc32(data: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-export function zip(files: { name: string; text: string }[], date = new Date()): Uint8Array {
+export function zip(files: { name: string; text: string | Uint8Array }[], date = new Date()): Uint8Array {
   const enc = new TextEncoder(), parts: Uint8Array[] = [], central: Uint8Array[] = [];
   const time = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
   const day = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
@@ -17,7 +17,7 @@ export function zip(files: { name: string; text: string }[], date = new Date()):
   };
   let offset = 0;
   for (const f of files) {
-    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    const name = enc.encode(f.name), data = typeof f.text === "string" ? enc.encode(f.text) : f.text, crc = crc32(data);
     const local = record(30, [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x800, 2], [10, time, 2], [12, day, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2]]);
     central.push(record(46, [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x800, 2], [12, time, 2], [14, day, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, name.length, 2], [42, offset, 4]]), name);
     parts.push(local, name, data);

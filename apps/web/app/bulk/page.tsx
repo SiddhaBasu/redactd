@@ -7,7 +7,9 @@ import { PageHeader } from "../../components/Site";
 import { Progress, Segmented, Switch } from "../../components/ui";
 import { detectOnServer, extractOnServer } from "../../lib/api";
 import { batchReport, buildBatch, MAX_BATCH_CHARS, MAX_FILE_BYTES, MAX_FILES, outputNames, renderBatch, type ScannedDoc } from "../../lib/bulk";
+import { count } from "../../lib/analytics";
 import { TYPE_INFO } from "../../lib/labels";
+import { readPdf, redactPdf, type PdfDoc } from "../../lib/pdf";
 import { DEFAULT_POLICY, loadPolicy, optionsFor, presetById, styleFor, type UserPolicy } from "../../lib/presets";
 import { finalize } from "../../lib/redact";
 import type { DetectMode, Span, WorkerResponse } from "../../lib/types";
@@ -15,8 +17,8 @@ import { passwordStrength, sealVault } from "../../lib/vault";
 import { zip } from "../../lib/zip";
 
 type Where = "device" | "server";
-interface Item { key: number; file: File; status: "queued" | "working" | "done" | "error"; note: string; doc?: ScannedDoc }
-const BINARY = /\.(docx|pdf|msg)$/i, EMAIL = /\.eml$/i, SHOWN = 300;
+interface Item { key: number; file: File; status: "queued" | "working" | "done" | "error"; note: string; doc?: ScannedDoc; pdf?: PdfDoc }
+const BINARY = /\.(docx|msg)$/i, PDF = /\.pdf$/i, EMAIL = /\.eml$/i, SHOWN = 300;
 
 function download(name: string, data: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -56,9 +58,10 @@ export default function BulkPage() {
   const [numbered, setNumbered] = useState(true);
   const [password, setPassword] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [building, setBuilding] = useState("");     // progress while PDFs are redrawn for the zip
   const worker = useRef<Worker | null>(null), abort = useRef<AbortController | null>(null), nextKey = useRef(1);
 
-  useEffect(() => { setPolicy(loadPolicy()); return () => { abort.current?.abort(); worker.current?.terminate(); }; }, []);
+  useEffect(() => { count("visit_bulk"); setPolicy(loadPolicy()); return () => { abort.current?.abort(); worker.current?.terminate(); }; }, []);
 
   function add(list: FileList | File[]) {
     const files = Array.from(list);
@@ -86,18 +89,23 @@ export default function BulkPage() {
     });
   }
 
-  async function read(f: File, signal: AbortSignal, waiting: () => void): Promise<string> {
+  async function read(f: File, signal: AbortSignal, waiting: () => void): Promise<{ text: string; pdf?: PdfDoc }> {
+    if (PDF.test(f.name)) {      // read in the browser, so it works on this device too
+      const pdf = await readPdf(new Uint8Array(await f.arrayBuffer()));
+      if (pdf.text.length > MAX_FILE_BYTES) throw new Error("The text is larger than 1 MB");
+      return { text: pdf.text, pdf };
+    }
     if (BINARY.test(f.name) || (EMAIL.test(f.name) && where === "server")) {
       if (where !== "server") throw new Error("Needs the server to convert it to text");
       if (f.size > 10_000_000) throw new Error("Larger than 10 MB");
       const r = await paced(() => extractOnServer(f, false, signal), signal, waiting);
       if (r.text.length > MAX_FILE_BYTES) throw new Error("The text is larger than 1 MB");
-      return r.text;
+      return { text: r.text };
     }
     if (f.size > MAX_FILE_BYTES) throw new Error("Larger than 1 MB");
     const t = await f.text();
     if (t.slice(0, 4000).includes(String.fromCharCode(0))) throw new Error("Not a text file");
-    return t;
+    return { text: t };
   }
 
   async function run() {
@@ -111,14 +119,14 @@ export default function BulkPage() {
       patch(item.key, { status: "working", note: "" }); say("reading");
       try {
         const waiting = () => say("waiting for the server's per-minute limit");
-        const text = await read(item.file, ctl.signal, waiting);
+        const { text, pdf } = await read(item.file, ctl.signal, waiting);
         if (chars + text.length > MAX_BATCH_CHARS) throw new Error("The batch is over 20 MB of text");
         say("scanning");
         const raw = where === "device"
           ? await onDevice(text, o, ctl.signal, say)
           : (await paced(() => detectOnServer(text, mode, o, (s) => say(s), ctl.signal, policy.domain), ctl.signal, waiting)).spans;
         chars += text.length;
-        patch(item.key, { status: "done", doc: { id: item.key, name: item.file.name, text, spans: finalize(text, raw, o) } });
+        patch(item.key, { status: "done", pdf, doc: { id: item.key, name: item.file.name, text, spans: finalize(text, raw, o) } });
       } catch (e) {
         if (ctl.signal.aborted) { patch(item.key, { status: "queued" }); break; }
         const message = e instanceof TypeError ? "Could not reach the server" : (e as Error).message;
@@ -127,6 +135,7 @@ export default function BulkPage() {
       }
     }
     setStatus(null); setBusy(false);
+    if (!ctl.signal.aborted) count("bulk_scan");
   }
 
   // ---- results
@@ -146,10 +155,21 @@ export default function BulkPage() {
   const toggle = (value: string) => setKept((cur) => { const s = new Set(cur); if (!s.delete(value)) s.add(value); return s; });
   const addTerm = () => { const t = term.trim(); if (t.length >= 2) { setTerms((c) => [...c, t]); setTerm(""); } };
 
-  function downloadZip() {
+  async function downloadZip() {
+    setError(null);
     const names = result!.outputs.map((o) => nameOf(o.id));
     const report = batchReport({ outputs: result!.outputs, names, failed: items.flatMap((i, n) => (i.status === "error" ? [{ name: numbered ? `File ${n + 1}` : i.file.name, reason: i.note }] : [])), values: batch!.values, kept, date: new Date() });
-    download("redacted.zip", zip([...clean.map((o) => ({ name: nameOf(o.id), text: o.output })), { name: "report.md", text: report }]) as BlobPart, "application/zip");
+    try {
+      const files: { name: string; text: string | Uint8Array }[] = [];
+      for (const [n, o] of clean.entries()) {
+        const pdf = items.find((i) => i.key === o.id)?.pdf;
+        setBuilding(`File ${n + 1} of ${clean.length}`);
+        files.push({ name: nameOf(o.id), text: pdf ? await redactPdf(pdf, o.boxes) : o.output });
+      }
+      download("redacted.zip", zip([...files, { name: "report.md", text: report }]) as BlobPart, "application/zip");
+      count("zip_download");
+    } catch (e) { setError((e as Error).message); }
+    finally { setBuilding(""); }
   }
   async function downloadKey() {
     download("batch.redactd-key.json", JSON.stringify(await sealVault(result!.vault, password), null, 2), "application/json");
@@ -172,7 +192,7 @@ export default function BulkPage() {
           <div className="flex flex-wrap items-start gap-x-8 gap-y-3 text-sm">
             <div className="space-y-1"><p className="font-semibold">Runs on</p>
               <Segmented label="Where to process" value={where} onChange={(v) => !busy && setWhere(v)} options={[{ id: "device", label: "This device" }, { id: "server", label: "Our server" }]} />
-              <p className="max-w-xs text-xs muted">{where === "device" ? "Files never leave this tab. The model downloads once. Word, PDF and Outlook files need the server." : "In memory, never stored or logged. Daily limits apply."}</p>
+              <p className="max-w-xs text-xs muted">{where === "device" ? "Files never leave this tab. The model downloads once. Word and Outlook files need the server." : "In memory, never stored or logged. Daily limits apply."}</p>
             </div>
             <div className="space-y-1"><p className="font-semibold">Detection</p>
               <Segmented label="Detection mode" value={mode} onChange={(v) => !busy && setMode(v)} options={[{ id: "rules", label: "Fast" }, { id: "standard", label: "Standard" }, { id: "thorough", label: "Thorough" }]} />
@@ -236,10 +256,10 @@ export default function BulkPage() {
 
             <section className="card space-y-4 p-4 sm:p-5" aria-labelledby="h-export">
               <h2 id="h-export" className="font-semibold">Download</h2>
-              <p className="text-sm muted">Automatic detection misses things. Preview the files before you share them. Word, PDF and Outlook files come back as text.</p>
+              <p className="text-sm muted">Automatic detection misses things. Preview the files before you share them. PDFs come back as PDFs made of page pictures; text inside pictures in a PDF is not found. Word and Outlook files come back as text.</p>
               <Switch label="Number the file names (original names can contain personal details)" checked={numbered} onChange={setNumbered} />
               {failed.length > 0 && <p className="alert alert-warn text-sm">{failed.length} file{failed.length === 1 ? " was" : "s were"} not processed and will not be in the zip.</p>}
-              <button type="button" className="btn btn-primary" disabled={!clean.length} onClick={downloadZip}>Download zip ({clean.length} file{clean.length === 1 ? "" : "s"})</button>
+              <button type="button" className="btn btn-primary" disabled={!clean.length || !!building} onClick={downloadZip}>{building || `Download zip (${clean.length} file${clean.length === 1 ? "" : "s"})`}</button>
               {style === "placeholder" && Object.keys(result.vault).length > 0 && (
                 <div className="space-y-2 border-t pt-3" style={{ borderColor: "var(--border)" }}>
                   <label htmlFor="bulk-pw" className="text-sm font-semibold">Restore key (optional)</label>

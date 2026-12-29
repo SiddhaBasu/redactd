@@ -60,3 +60,14 @@ def test_no_text_in_database():
         rows = s.query(db.UsageEvent).all()
         dump = " ".join(str(vars(r)) for r in rows)
         assert rows and "Priya" not in dump and "4111" not in dump
+
+def test_counts_are_totals_of_known_events_only():
+    from app import db
+    c = client()
+    db.init_db()
+    before = sum(n for _, e, n in db.counts("0000") if e == "copy")
+    for body in (b"copy", b"copy", b"my secret document"):
+        assert c.post("/v1/count", content=body).status_code == 204
+    rows = db.counts("0000")
+    assert sum(n for _, e, n in rows if e == "copy") == before + 2
+    assert not any("secret" in e for _, e, _ in rows)
