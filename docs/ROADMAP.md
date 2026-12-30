@@ -13,7 +13,7 @@ front page, with its limits; paste an AI reply back to restore names; a redactio
 ## Not built
 | Item | Why | What it needs |
 |---|---|---|
-| Retrain the model on its false alarms | No GPU where this was built | A GPU run of `scripts/train_distilled.sh` with harmless words added as negatives, then the dev and held-out reports |
+| Retrain the model on its false alarms | In progress (R4 in `research/LEDGER.md`). The small model trains on CPU in a few hours; a GPU is only needed for bigger models or much more data | `python bench/clean_distill.py`, then `DATA=train_distill_clean python bench/train_deberta.py`, then dev and held-out reports |
 | Phone photos | Tesseract reads none of a poor one | A second OCR engine and a real test set (`IMAGE_REDACTION.md`) |
 | Team features (shared lists, accounts, admin) | Needs decisions on who pays, sign-in and what is stored | Owner's decisions first |
 | Extension in the store; five-person usability test | Needs the owner | `TODO.md`, `USABILITY_TEST.md` |
