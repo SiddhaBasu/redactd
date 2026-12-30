@@ -120,6 +120,7 @@ export default function BulkPage() {
       try {
         const waiting = () => say("waiting for the server's per-minute limit");
         const { text, pdf } = await read(item.file, ctl.signal, waiting);
+        if (pdf && !text) throw new Error("A scan: redact it on the Redact page");
         if (chars + text.length > MAX_BATCH_CHARS) throw new Error("The batch is over 20 MB of text");
         say("scanning");
         const raw = where === "device"

@@ -12,10 +12,20 @@ export const MAX_PDF_BYTES = 10_000_000, MAX_PDF_PAGES = 100;
 export interface Run { start: number; end: number; page: number; str: string; transform: number[]; width: number; font: string }
 /** Glyph widths per font, in 1/1000 em, taken from the page's drawing instructions. */
 export type Widths = Map<string, Map<string, number>>;
-export interface PdfDoc { data: Uint8Array; text: string; runs: Run[]; widths: Widths; pages: number; imagePages: number[] }
+/** A page as shown: size at scale 1, and (for PDF) the transform from PDF space to it. */
+export interface View { width: number; height: number; transform: number[] }
+export type Quad = [number, number][];
+export interface PdfDoc {
+  /** pdf: text read from the file. scan / image: text read from the picture by OCR (lib/ocr.ts). */
+  kind: "pdf" | "scan" | "image";
+  data: Uint8Array; text: string; runs: Run[]; widths: Widths; pages: number; imagePages: number[]; views: View[];
+  /** OCR only: the box of each run (parallel to runs), and words read with too little confidence */
+  quads?: Quad[]; unclear?: Box[];
+}
 export interface TextItem { str: string; transform: number[]; width: number; fontName: string; hasEOL?: boolean }
-/** A box in PDF page space: four corners. */
-export interface Box { page: number; quad: [number, number][]; label: string }
+/** Four corners on a page. `span` is the finding it hides, when there is one. */
+export interface Box { page: number; quad: Quad; label: string; span?: number }
+export interface Target { start: number; end: number; label: string; id?: number }
 
 const size = (t: number[]) => Math.hypot(t[2], t[3]) || Math.hypot(t[0], t[1]) || 1;
 
@@ -60,7 +70,7 @@ export function offsets(run: Run, widths: Widths): number[] {
 }
 
 /** The boxes that hide `spans`. Each is padded, so that it covers more rather than less. */
-export function boxesFor(doc: Pick<PdfDoc, "runs" | "widths">, spans: { start: number; end: number; label: string }[]): Box[] {
+export function boxesFor(doc: Pick<PdfDoc, "runs" | "widths">, spans: Target[]): Box[] {
   const sorted = [...spans].sort((a, b) => a.start - b.start), boxes: Box[] = [];
   for (const span of sorted) {
     let labelled = false;
@@ -74,11 +84,36 @@ export function boxesFor(doc: Pick<PdfDoc, "runs" | "widths">, spans: { start: n
       const len = Math.hypot(a, b) || 1, ux = a / len, uy = b / len, vl = Math.hypot(c, d) || 1, vx = c / vl, vy = d / vl;
       const x0 = at[from] - s * 0.15, x1 = at[to] + s * 0.15, y0 = -s * 0.3, y1 = s * 1.0;
       const p = (x: number, y: number): [number, number] => [e + ux * x + vx * y, f + uy * x + vy * y];
-      boxes.push({ page: run.page, quad: [p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1)], label: labelled ? "" : span.label });
+      boxes.push({ page: run.page, quad: [p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1)], label: labelled ? "" : span.label, span: span.id });
       labelled = true;
     }
   }
   return boxes;
+}
+
+/** The boxes that hide `spans`, in page-view coordinates (origin top left), whatever the kind of document. */
+export function viewBoxes(doc: PdfDoc, spans: Target[]): Box[] {
+  if (doc.kind === "pdf") return boxesFor(doc, spans).map((b) => ({ ...b, quad: b.quad.map(([x, y]): [number, number] => {
+    const [a, c2, c, d, e, f] = doc.views[b.page].transform;
+    return [a * x + c * y + e, c2 * x + d * y + f];
+  }) }));
+  // read by OCR: cover each word the finding touches, whole, with a margin
+  const boxes: Box[] = [];
+  for (const span of spans) {
+    let labelled = false;
+    let lo = 0, hi = doc.runs.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (doc.runs[m].end <= span.start) lo = m + 1; else hi = m; }
+    for (let i = lo; i < doc.runs.length && doc.runs[i].start < span.end; i++) {
+      boxes.push({ page: doc.runs[i].page, quad: pad(doc.quads![i]), label: labelled ? "" : span.label, span: span.id });
+      labelled = true;
+    }
+  }
+  return boxes;
+}
+/** Grows an upright box by a fifth of its height on every side. */
+export function pad(q: Quad): Quad {
+  const m = (q[3][1] - q[0][1]) * 0.2;
+  return [[q[0][0] - m, q[0][1] - m], [q[1][0] + m, q[1][1] - m], [q[2][0] + m, q[2][1] + m], [q[3][0] - m, q[3][1] + m]];
 }
 
 /** A minimal PDF holding one JPEG per page. `width` and `height` are in points. */
@@ -120,16 +155,18 @@ const open = (lib: Awaited<ReturnType<typeof pdfjs>>, data: Uint8Array) => lib.g
   cMapUrl: "/pdfjs/cmaps/", cMapPacked: true, standardFontDataUrl: "/pdfjs/standard_fonts/", wasmUrl: "/pdfjs/wasm/",
 });
 
+/** A PDF with no text at all comes back with `text` empty: the caller reads it with OCR (lib/ocr.ts). */
 export async function readPdf(data: Uint8Array): Promise<PdfDoc> {
   if (data.length > MAX_PDF_BYTES) throw new Error("This PDF is larger than 10 MB.");
   const lib = await pdfjs(), task = open(lib, data);
   try {
     const pdf = await task.promise.catch((e: Error) => { throw new Error(e.name === "PasswordException" ? "Password-protected PDFs are not supported." : "This PDF could not be read."); });
     if (pdf.numPages > MAX_PDF_PAGES) throw new Error(`This PDF has ${pdf.numPages} pages; the limit is ${MAX_PDF_PAGES}.`);
-    const items: TextItem[][] = [], widths: Widths = new Map(), imagePages: number[] = [];
+    const items: TextItem[][] = [], widths: Widths = new Map(), imagePages: number[] = [], views: View[] = [];
     const images = new Set([lib.OPS.paintImageXObject, lib.OPS.paintInlineImageXObject, lib.OPS.paintImageMaskXObject, lib.OPS.paintImageXObjectRepeat]);
     for (let n = 1; n <= pdf.numPages; n++) {
-      const page = await pdf.getPage(n);
+      const page = await pdf.getPage(n), view = page.getViewport({ scale: 1 });
+      views.push({ width: view.width, height: view.height, transform: [...view.transform] });
       items.push((await page.getTextContent()).items.filter((i): i is Extract<typeof i, { str: string }> => "str" in i));
       const ops = await page.getOperatorList({ annotationMode: lib.AnnotationMode.DISABLE });
       let font: Map<string, number> | undefined;
@@ -142,42 +179,74 @@ export async function readPdf(data: Uint8Array): Promise<PdfDoc> {
       page.cleanup();
     }
     const { text, runs } = buildText(items);
-    if (!text.trim()) throw new Error("This PDF has no text: it is a scan or a picture. Scanned documents are not supported yet.");
-    return { data, text, runs, widths, pages: pdf.numPages, imagePages };
+    return { kind: "pdf", data, text: text.trim() ? text : "", runs, widths, pages: pdf.numPages, imagePages, views };
   } finally { await task.destroy(); }
 }
 
-const SCALE = 2, MAX_PIXELS = 12_000_000;     // 144 dpi; very large pages are drawn smaller
+const SCALE = 2, MAX_PIXELS = 12_000_000;     // 144 dpi for a PDF page; very large pages are drawn smaller
+const exportScale = (doc: PdfDoc, v: View) => (doc.kind === "image" ? 1 : Math.min(doc.kind === "scan" ? 2.8 : SCALE, Math.sqrt(MAX_PIXELS / (v.width * v.height))));
 
-export async function redactPdf(doc: PdfDoc, spans: { start: number; end: number; label: string }[], onPage?: (n: number, of: number) => void): Promise<Uint8Array> {
-  const lib = await pdfjs(), task = open(lib, doc.data), boxes = boxesFor(doc, spans), out: Parameters<typeof imagePdf>[0] = [];
-  try {
-    const pdf = await task.promise;
-    for (let n = 1; n <= pdf.numPages; n++) {
-      onPage?.(n, pdf.numPages);
-      const page = await pdf.getPage(n), base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(SCALE, Math.sqrt(MAX_PIXELS / (base.width * base.height))) });
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
-      const g = canvas.getContext("2d")!;
-      g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height);
+/** Draws pages of a document. Call close() when done. */
+export async function openPages(doc: PdfDoc): Promise<{ render: (n: number, canvas: HTMLCanvasElement, scale: number) => Promise<void>; close: () => Promise<void> }> {
+  const fit = (canvas: HTMLCanvasElement, v: View, scale: number) => {
+    canvas.width = Math.ceil(v.width * scale); canvas.height = Math.ceil(v.height * scale);
+    const g = canvas.getContext("2d", { willReadFrequently: false })!;
+    g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height);
+    return g;
+  };
+  if (doc.kind === "image") {
+    const bitmap = await createImageBitmap(new Blob([doc.data as Uint8Array<ArrayBuffer>]));      // applies the camera's rotation
+    return {
+      render: async (_n, canvas, scale) => { fit(canvas, doc.views[0], scale).drawImage(bitmap, 0, 0, canvas.width, canvas.height); },
+      close: async () => bitmap.close(),
+    };
+  }
+  const lib = await pdfjs(), task = open(lib, doc.data), pdf = await task.promise;
+  return {
+    render: async (n, canvas, scale) => {
+      const page = await pdf.getPage(n + 1), viewport = page.getViewport({ scale });
+      const g = fit(canvas, doc.views[n], scale);
       await page.render({ canvas, canvasContext: g, viewport, annotationMode: lib.AnnotationMode.DISABLE }).promise;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      for (const box of boxes.filter((b) => b.page === n - 1)) {
-        const q = box.quad.map(([x, y]) => viewport.convertToViewportPoint(x, y));
-        g.beginPath(); q.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
-        g.fillStyle = "#000"; g.fill();
-        if (!box.label) continue;
-        const w = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), h = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]);
-        g.save(); g.translate(q[3][0], q[3][1]); g.rotate(Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]));
-        g.font = `${Math.floor(h * 0.6)}px monospace`; g.fillStyle = "#fff"; g.textBaseline = "middle";
-        if (g.measureText(box.label).width <= w - 4) g.fillText(box.label, 2, h / 2);
-        g.restore();
-      }
-      const blob = await new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("Could not draw this page."))), "image/jpeg", 0.9));
-      out.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), width: base.width, height: base.height, px: canvas.width, py: canvas.height });
-      canvas.width = canvas.height = 0; page.cleanup();
-    }
-    return imagePdf(out);
-  } finally { await task.destroy(); }
+      g.setTransform(1, 0, 0, 1, 0, 0); page.cleanup();
+    },
+    close: () => task.destroy(),
+  };
 }
+
+export function paint(g: CanvasRenderingContext2D, boxes: Box[], scale: number) {
+  for (const box of boxes) {
+    const q = box.quad.map(([x, y]) => [x * scale, y * scale]);
+    g.beginPath(); q.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    g.fillStyle = "#000"; g.fill();
+    if (!box.label) continue;
+    const w = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), h = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]);
+    g.save(); g.translate(q[3][0], q[3][1]); g.rotate(Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]));
+    g.font = `${Math.floor(h * 0.6)}px monospace`; g.fillStyle = "#fff"; g.textBaseline = "middle";
+    if (g.measureText(box.label).width <= w - 4) g.fillText(box.label, 2, -h / 2);
+    g.restore();
+  }
+}
+
+export interface Redacted { bytes: Uint8Array; type: string; ext: "pdf" | "png" }
+/** The redacted copy, built from pictures of the pages with the boxes painted in. `check` sees each painted page. */
+export async function redactPages(doc: PdfDoc, spans: Target[], extra: Box[] = [], onPage?: (n: number, of: number) => void,
+  check?: (canvas: HTMLCanvasElement, n: number) => Promise<void>): Promise<Redacted> {
+  const boxes = [...viewBoxes(doc, spans), ...extra], source = await openPages(doc), out: Parameters<typeof imagePdf>[0] = [];
+  try {
+    for (let n = 0; n < doc.pages; n++) {
+      onPage?.(n + 1, doc.pages);
+      const view = doc.views[n], scale = exportScale(doc, view), canvas = document.createElement("canvas");
+      await source.render(n, canvas, scale);
+      paint(canvas.getContext("2d")!, boxes.filter((b) => b.page === n), scale);
+      await check?.(canvas, n);
+      const blob = await new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("Could not draw this page."))), doc.kind === "image" ? "image/png" : "image/jpeg", 0.9));
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      if (doc.kind === "image") return { bytes, type: "image/png", ext: "png" };
+      out.push({ jpeg: bytes, width: view.width, height: view.height, px: canvas.width, py: canvas.height });
+      canvas.width = canvas.height = 0;
+    }
+    return { bytes: imagePdf(out), type: "application/pdf", ext: "pdf" };
+  } finally { await source.close(); }
+}
+
+export const redactPdf = async (doc: PdfDoc, spans: Target[]) => (await redactPages(doc, spans)).bytes;

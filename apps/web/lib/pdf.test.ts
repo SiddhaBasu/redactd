@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boxesFor, buildText, imagePdf, offsets, type TextItem } from "./pdf.ts";
+import { boxesFor, buildText, imagePdf, offsets, viewBoxes, type TextItem } from "./pdf.ts";
 
 const item = (str: string, x: number, y: number, width: number, hasEOL = false): TextItem => ({ str, transform: [10, 0, 0, 10, x, y], width, fontName: "f", hasEOL });
 
@@ -30,4 +30,15 @@ test("pdf: the written file has one image per page and a correct cross-reference
   const s = Buffer.from(out).toString("latin1"), start = Number(s.match(/startxref\n(\d+)/)![1]);
   assert.ok(s.startsWith("%PDF-") && s.slice(start).startsWith("xref\n0 6\n"));
   [...s.slice(start).matchAll(/(\d{10}) 00000 n/g)].forEach((m, i) => assert.ok(s.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`)));
+});
+
+test("ocr: words become text with line breaks, boxes cover whole words, unsure words are listed", async () => {
+  const { wordsToText } = await import("./ocr.ts");
+  const word = (text: string, x0: number, line: number, confidence = 95) => ({ text, confidence, x0, y0: line * 20, x1: x0 + 40, y1: line * 20 + 10, line, block: 0 });
+  const out = wordsToText([[word("Call", 0, 0), word("Jane", 50, 0), word("n0w", 0, 1, 30)]]);
+  assert.equal(out.text, "Call Jane\nn0w");
+  assert.equal(out.unclear.length, 1);
+  const boxes = viewBoxes({ kind: "scan", ...out, data: new Uint8Array(), widths: new Map(), pages: 1, imagePages: [], views: [] }, [{ start: 6, end: 8, label: "x" }]);
+  assert.equal(boxes.length, 1);
+  assert.ok(boxes[0].quad[0][0] < 50 && boxes[0].quad[1][0] > 90);
 });

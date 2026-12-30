@@ -7,7 +7,9 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Rea
 import { DOMAINS, TYPE_INFO, TYPES } from "../../lib/labels";
 import { finalize, leakCheck, render, replacementsFor } from "../../lib/redact";
 import { sealVault, passwordStrength } from "../../lib/vault";
-import { readPdf, redactPdf, type PdfDoc } from "../../lib/pdf";
+import { readPdf, redactPages, viewBoxes, type Box, type PdfDoc } from "../../lib/pdf";
+import { readPictures, stillReadable } from "../../lib/ocr";
+import { PagePreview } from "../../components/PagePreview";
 import { count } from "../../lib/analytics";
 import { detectOnServer, extractOnServer, serverHealth } from "../../lib/api";
 import { DEFAULT_POLICY, loadPolicy, optionsFor, presetById, savePolicy, styleFor, type UserPolicy } from "../../lib/presets";
@@ -33,7 +35,7 @@ const MODES: { id: DetectMode; name: string; note: string }[] = [
   { id: "standard", name: "Standard", note: "Rules plus a compact model: names, places, context." },
   { id: "thorough", name: "Thorough", note: "Adds a second model for the best recall. Recommended." },
 ];
-const BINARY = /\.(docx|msg)$/i, PDF = /\.pdf$/i, EMAIL = /\.eml$/i;
+const BINARY = /\.(docx|msg)$/i, PDF = /\.pdf$/i, PICTURE = /\.(png|jpe?g|webp)$/i, EMAIL = /\.eml$/i;
 
 function download(name: string, data: string | Uint8Array<ArrayBuffer>, type = "text/plain;charset=utf-8") {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -68,7 +70,7 @@ export default function RedactPage() {
   const [dimSure, setDimSure] = useState(false);
   const [peek, setPeek] = useState(true);             // hovering a placeholder shows the original
   const [termsVersion, setTermsVersion] = useState(0);   // remounts the term boxes after a button changed them
-  const [view, setView] = useState<"review" | "diff" | "output">("review");
+  const [view, setView] = useState<"review" | "diff" | "output" | "pages">("review");
   const [editing, setEditing] = useState(false);      // after a scan the input collapses to one line until "Edit text"
   const [addType, setAddType] = useState<PiiType>("NAME");
   const [search, setSearch] = useState<string | null>(null);
@@ -83,6 +85,8 @@ export default function RedactPage() {
   const [leaks, setLeaks] = useState<string[] | null>([]);
   const [pdf, setPdf] = useState<PdfDoc | null>(null);     // the loaded PDF; dropped when its text is edited
   const [drawing, setDrawing] = useState("");
+  const [manual, setManual] = useState<Box[]>([]);         // boxes drawn on the page preview
+  const [coverUnclear, setCoverUnclear] = useState(true);  // black out words the OCR could not read
   const [copied, setCopied] = useState(false);
   const viewer = useRef<ViewerHandle>(null), searchBox = useRef<HTMLInputElement>(null), exportRef = useRef<HTMLElement>(null);
 
@@ -114,13 +118,16 @@ export default function RedactPage() {
   }, [scan, review, text, apply]);
 
   // ---- loading a document
-  const resetDoc = (t: string, name: string) => { setPdf(null); setText(t); setFileName(name); setScan(null); setEditing(false); setError(null); setAttach(null); setView("review"); };
+  const resetDoc = (t: string, name: string) => { setPdf(null); setManual([]); setText(t); setFileName(name); setScan(null); setEditing(false); setError(null); setAttach(null); setView("review"); };
   async function onFile(f: File, includeAttachments = false) {
     setError(null);
     try {
-      if (PDF.test(f.name)) {          // read here in the browser: the file itself is never uploaded
-        setProgress({ stage: "Reading the PDF", pct: 30 });
-        const doc = await readPdf(new Uint8Array(await f.arrayBuffer()));
+      if (PDF.test(f.name) || PICTURE.test(f.name)) {      // read here in the browser: the file itself is never uploaded
+        setProgress({ stage: "Reading the file", pct: 20 });
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        const reading = (n: number, of: number) => setProgress({ stage: `Reading the picture: page ${n} of ${of}`, pct: 20 + (70 * (n - 1)) / of });
+        let doc = PDF.test(f.name) ? await readPdf(bytes) : await readPictures(bytes, reading);
+        if (!doc.text) doc = await readPictures(doc, reading);
         setProgress(null);
         if (doc.text.length > MAX_BYTES) throw new Error("This PDF holds more than 1 MB of text.");
         resetDoc(doc.text, f.name); setPdf(doc);
@@ -139,7 +146,7 @@ export default function RedactPage() {
       }
       if (f.size > MAX_BYTES) throw new Error(`This file is ${(f.size / 1e6).toFixed(2)} MB; the limit is 1 MB.`);
       const t = await f.text();
-      if (t.slice(0, 4000).includes(String.fromCharCode(0))) throw new Error("This looks like a binary file. Supported: text, CSV, JSON, XML, EML, and PDF, and DOCX / MSG via the server.");
+      if (t.slice(0, 4000).includes(String.fromCharCode(0))) throw new Error("This looks like a binary file. Supported: text, CSV, JSON, XML, EML, and PDF, and pictures, DOCX / MSG via the server.");
       resetDoc(t, f.name);
     } catch (e) { setProgress(null); setError(e instanceof Error ? e.message : String(e)); }
   }
@@ -271,15 +278,26 @@ export default function RedactPage() {
     catch { setError("Copying was blocked by the browser. Use Download instead."); }
   }
   const leakFail = !!leaks?.length;
-  const asPdf = pdf && pdf.text === text ? pdf : null;
+  const asPdf = pdf && pdf.text === text ? pdf : null;     // a PDF, scan or picture whose text is as it was read
+  const picture = !!asPdf && asPdf.kind !== "pdf";
+  const targets = () => spans.map((x) => ({ start: x.start, end: x.end, id: x.id, label: style === "block" || !x.accepted ? "" : replacements[x.id] ?? "" }));
+  const pageBoxes = useMemo(() => (asPdf && scanned ? viewBoxes(asPdf, targets()).map((b) => ({ ...b, off: !spans[b.span!]?.accepted })) : []),
+    [asPdf, scanned, spans, replacements, style]);
+  const covered = () => [...manual, ...(picture && coverUnclear ? asPdf!.unclear ?? [] : [])];
   async function downloadPdf() {
     if (!asPdf || !result) return;
     setError(null);
     try {
-      const boxes = accepted.map((s) => ({ start: s.start, end: s.end, label: style === "block" ? "" : replacements[spans.indexOf(s)] ?? "" }));
-      const bytes = await redactPdf(asPdf, boxes, (n, of) => setDrawing(`Page ${n} of ${of}`));
-      download(`${baseName(fileName)}.redacted.pdf`, bytes as Uint8Array<ArrayBuffer>, "application/pdf");
-      setAnnounce("Redacted PDF downloaded."); count("pdf_download");
+      const shown = new Set(spans.filter((x) => !x.accepted).map((x) => text.slice(x.start, x.end)));
+      const hidden = [...new Set(accepted.map((x) => text.slice(x.start, x.end)))].filter((v) => !shown.has(v));
+      const made = await redactPages(asPdf, targets().filter((t) => spans[t.id].accepted), covered(), (n, of) => setDrawing(`Page ${n} of ${of}`),
+        picture ? async (canvas, n) => {      // read our own output: nothing hidden may still be legible
+          setDrawing(`Checking page ${n + 1}`);
+          const left = await stillReadable(canvas, hidden);
+          if (left.length) throw new Error(`Page ${n + 1} still shows a value that should be hidden. Draw a box over it on the Pages view, then download again.`);
+        } : undefined);
+      download(`${baseName(fileName)}.redacted.${made.ext}`, made.bytes as Uint8Array<ArrayBuffer>, made.type);
+      setAnnounce("Redacted file downloaded."); count("pdf_download");
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setDrawing(""); }
   }
@@ -293,12 +311,12 @@ export default function RedactPage() {
     : <>
         <label htmlFor="doc" className="sr-only">Document text</label>
         <textarea id="doc" className={`input ws-fill ws-editor ${columnar ? "mono" : ""}`} placeholder="Drop a file here, or paste an email, contract, payroll record, statement, clinical note, chat log…" value={text} spellCheck={false}
-          onChange={(e) => { setText(e.target.value.slice(0, MAX_BYTES)); setScan(null); setPdf(null); }} />
+          onChange={(e) => { setText(e.target.value.slice(0, MAX_BYTES)); setScan(null); setPdf(null); setManual([]); }} />
       </>;
   const fileInput = (
     <label className="btn btn-sm cursor-pointer">
       Open file
-      <input type="file" className="sr-only" accept=".txt,.md,.csv,.tsv,.json,.jsonl,.log,.eml,.xml,.yaml,.yml,.html,.docx,.pdf,.msg,text/*"
+      <input type="file" className="sr-only" accept=".txt,.md,.csv,.tsv,.json,.jsonl,.log,.eml,.xml,.yaml,.yml,.html,.docx,.pdf,.msg,.png,.jpg,.jpeg,.webp,text/*"
         onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
     </label>
   );
@@ -423,7 +441,7 @@ export default function RedactPage() {
     </div>
   );
   const viewerEl = (
-    <Viewer ref={viewer} text={text} spans={spans} focus={review.focus} mode={view} replacements={replacements} hidden={hidden} dim={dimFn}
+    <Viewer ref={viewer} text={text} spans={spans} focus={review.focus} mode={view === "pages" ? "diff" : view} replacements={replacements} hidden={hidden} dim={dimFn}
       height="var(--ws-body)" mono={columnar} colorKey={colors}
       onFocus={(id) => dispatch({ type: "focus", id })} onToggle={(id) => dispatch({ type: "toggle", id })} onToggleValue={(id) => dispatch({ type: "toggleValue", id })}
       onRetype={(id, t) => dispatch({ type: "retype", id, piiType: t })} onRemove={(id) => dispatch({ type: "remove", id })}
@@ -444,7 +462,7 @@ export default function RedactPage() {
   );
   const styleSeg = <Segmented label="Output style" value={style} onChange={(s) => setStyleOverride(s)} options={[{ id: "placeholder", label: "Reversible [NAME_1]" }, { id: "label", label: "Labels [NAME]" }, { id: "block", label: "Blocks ████" }]} />;
   const downloadBtn = result && (<>
-    {asPdf && <button type="button" className="btn btn-primary" disabled={leakFail || leaks === null || !!drawing} onClick={downloadPdf}>{drawing || "Download PDF"}</button>}
+    {asPdf && <button type="button" className="btn btn-primary" disabled={leakFail || leaks === null || !!drawing} onClick={downloadPdf}>{drawing || (asPdf.kind === "image" ? "Download picture" : "Download PDF")}</button>}
     <button type="button" className={`btn ${asPdf ? "" : "btn-primary"}`} disabled={leakFail || leaks === null} onClick={() => { download(redactedName(fileName), result.output); count("text_download"); }}>{asPdf ? "Text only" : "Download"}</button>
   </>);
   const copyBtn = <button type="button" className="btn" disabled={leakFail || leaks === null} onClick={copyOut}>{copied ? "Copied ✓" : "Copy"}</button>;
@@ -503,7 +521,7 @@ export default function RedactPage() {
             {!text && <button type="button" className="btn btn-sm" onClick={() => resetDoc(SAMPLE_TEXT, SAMPLE_NAME)}>Try a sample</button>}
             {reviewing && <fieldset className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
               <button type="button" className="btn btn-sm" onClick={() => dispatch({ type: "undo" })} disabled={!review.past.length}>Undo</button>
-              <Segmented label="Show" value={view} onChange={setView} options={[{ id: "review", label: "Original" }, { id: "output", label: "Redacted" }, { id: "diff", label: "Side by side" }]} />
+              <Segmented label="Show" value={view} onChange={setView} options={[{ id: "review", label: "Original" }, { id: "output", label: "Redacted" }, { id: "diff", label: "Side by side" }, ...(asPdf ? [{ id: "pages" as const, label: "Pages" }] : [])]} />
               <button type="button" className="btn btn-sm" onClick={openSearch}>Find &amp; redact</button>
               <button type="button" className="ws-listbtn btn btn-sm" aria-pressed={listOpen} onClick={() => setListOpen((v) => !v)}>Findings list</button>
             </fieldset>}
@@ -544,14 +562,19 @@ export default function RedactPage() {
           {reviewing && searchForm}
           {attachAlert}
           {asPdf && reviewing && (
-            <p className="alert alert-info text-xs" role="status">
-              The redacted PDF is a picture of each page, so nothing hidden survives and it cannot be searched. Comments and filled form fields are left out.
-              {asPdf.imagePages.length > 0 && <strong> Page{asPdf.imagePages.length === 1 ? "" : "s"} {asPdf.imagePages.slice(0, 12).join(", ")}{asPdf.imagePages.length > 12 ? "…" : ""} contain{asPdf.imagePages.length === 1 ? "s" : ""} pictures. Text inside pictures is not found or covered: check before sharing.</strong>}
-            </p>
+            <div className="alert alert-info space-y-1 text-xs" role="status">
+              <p>The redacted file is a picture of each page, so nothing hidden survives and it cannot be searched. Check the <button type="button" className="link" onClick={() => setView("pages")}>Pages view</button> before you share it.</p>
+              {picture && <p><strong>Beta:</strong> this text was read from a picture, and reading makes mistakes. Signatures, faces and handwriting are not found: draw boxes over them.</p>}
+              {picture && !!asPdf.unclear?.length && <label className="flex items-center gap-2"><input type="checkbox" checked={coverUnclear} onChange={(e) => setCoverUnclear(e.target.checked)} className="h-4 w-4" /> Black out {asPdf.unclear.length} word{asPdf.unclear.length === 1 ? "" : "s"} that could not be read clearly</label>}
+              {!picture && asPdf.imagePages.length > 0 && <p><strong>Page{asPdf.imagePages.length === 1 ? "" : "s"} {asPdf.imagePages.slice(0, 12).join(", ")}{asPdf.imagePages.length > 12 ? "…" : ""} contain{asPdf.imagePages.length === 1 ? "s" : ""} pictures. Text inside pictures is not found: draw boxes over it.</strong></p>}
+            </div>
           )}
           {reviewing && diffHeader}
           <div className="rounded-xl" style={dragging ? { outline: "2px dashed var(--accent)", outlineOffset: 2 } : undefined}>
-            {reviewing ? viewerEl : editorEl}
+            {reviewing && view === "pages" && asPdf ? (
+              <PagePreview doc={asPdf} boxes={pageBoxes} manual={manual} peek={peek} original={(i) => (spans[i] ? text.slice(spans[i].start, spans[i].end) : "")}
+                onToggle={(id) => dispatch({ type: "toggleValue", id })} onDraw={(b) => setManual((m) => [...m, b])} onErase={(b) => setManual((m) => m.filter((x) => x !== b))} />
+            ) : reviewing ? viewerEl : editorEl}
           </div>
           {reviewing && addRow}
           {status}
