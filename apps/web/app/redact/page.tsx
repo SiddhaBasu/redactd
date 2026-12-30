@@ -5,7 +5,7 @@
 // be changed after a scan without sending the document again.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DOMAINS, TYPE_INFO, TYPES } from "../../lib/labels";
-import { finalize, leakCheck, render, replacementsFor } from "../../lib/redact";
+import { finalize, leakCheck, render, replacementsFor, restore } from "../../lib/redact";
 import { sealVault, passwordStrength } from "../../lib/vault";
 import { readPdf, redactPages, viewBoxes, type Box, type PdfDoc } from "../../lib/pdf";
 import { readPictures, stillReadable } from "../../lib/ocr";
@@ -85,6 +85,7 @@ export default function RedactPage() {
   const [leaks, setLeaks] = useState<string[] | null>([]);
   const [pdf, setPdf] = useState<PdfDoc | null>(null);     // the loaded PDF; dropped when its text is edited
   const [drawing, setDrawing] = useState("");
+  const [reply, setReply] = useState("");              // an AI's reply, to put the originals back into
   const [manual, setManual] = useState<Box[]>([]);         // boxes drawn on the page preview
   const [coverUnclear, setCoverUnclear] = useState(true);  // black out words the OCR could not read
   const [copied, setCopied] = useState(false);
@@ -118,7 +119,7 @@ export default function RedactPage() {
   }, [scan, review, text, apply]);
 
   // ---- loading a document
-  const resetDoc = (t: string, name: string) => { setPdf(null); setManual([]); setText(t); setFileName(name); setScan(null); setEditing(false); setError(null); setAttach(null); setView("review"); };
+  const resetDoc = (t: string, name: string) => { setPdf(null); setManual([]); setReply(""); setText(t); setFileName(name); setScan(null); setEditing(false); setError(null); setAttach(null); setView("review"); };
   async function onFile(f: File, includeAttachments = false) {
     setError(null);
     try {
@@ -487,6 +488,18 @@ export default function RedactPage() {
       <p className="alert alert-warn mt-3 text-xs">If you lose the key file or forget its password, the original values cannot be recovered by anyone, including us.</p>
     </div>
   );
+  const replyBox = style === "placeholder" && result && Object.keys(result.vault).length > 0 && (
+    <details className="rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
+      <summary className="cursor-pointer text-sm font-semibold">Got an AI reply? Put the originals back</summary>
+      <p className="mt-2 text-xs muted">Paste the reply that uses [NAME_1] and the like. It is restored here, in this tab, with no key file.</p>
+      <label htmlFor="reply" className="sr-only">Reply with placeholders</label>
+      <textarea id="reply" className="input mono mt-2 h-28" value={reply} spellCheck={false} onChange={(e) => setReply(e.target.value)} placeholder="Paste the reply…" />
+      {reply.trim() && (<>
+        <pre className="mono mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg border p-3 text-[13px] leading-6" style={{ borderColor: "var(--border)" }} tabIndex={0} aria-label="Restored reply" data-testid="reply-restored">{restore(reply, result.vault)}</pre>
+        <button type="button" className="btn btn-sm mt-2" onClick={() => { navigator.clipboard.writeText(restore(reply, result.vault)).then(() => setAnnounce("Restored reply copied."), () => setError("Copying was blocked by the browser.")); }}>Copy restored reply</button>
+      </>)}
+    </details>
+  );
   const announcer = <p className="sr-only" role="status" aria-live="polite">{announce}</p>;
   const shortcuts = help && <ShortcutOverlay onClose={() => setHelp(false)} />;
 
@@ -597,7 +610,8 @@ export default function RedactPage() {
                 <p className="text-xs muted">{optionsSummary}</p>
                 <div className="flex flex-wrap items-center gap-2">{styleSeg}{reportBtns}</div>
                 {outputPre("max-h-64")}
-                {restoreKey}
+                {replyBox}
+{restoreKey}
               </div>
             )}
           </div>

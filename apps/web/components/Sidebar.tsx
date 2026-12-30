@@ -35,7 +35,7 @@ export function Sidebar(p: Props) {
   const tabs: { id: Tab; label: string }[] = [{ id: "values", label: `Findings (${values.length})` }, { id: "doubts", label: `Check these (${doubtful.length})` }, { id: "types", label: "Categories" }];
   const row = (v: Value, note?: string) => (
     <li key={v.value} className="flex items-start gap-2 py-0.5">
-      <input type="checkbox" className="mt-0.5 h-4 w-4 flex-none" aria-label={`Redact ${clip(v.value, 60)}`} checked={v.on === v.n}
+      <input type="checkbox" className="h-6 w-6 flex-none" aria-label={`Redact ${clip(v.value, 60)}`} checked={v.on === v.n}
         ref={(el) => { if (el) el.indeterminate = v.on > 0 && v.on < v.n; }} onChange={(e) => p.onValue(v.value, e.target.checked)} />
       <button type="button" className="min-w-0 flex-1 text-left" onClick={() => p.onFocus(v.first)} title="Show in the document">
         <span className={`mono block truncate text-xs ${v.on ? "" : "line-through muted"}`}>{clip(v.value, 40)}</span>

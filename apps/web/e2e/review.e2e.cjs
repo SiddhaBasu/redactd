@@ -46,6 +46,12 @@ const DOC = "Please ask Priya Raman to email priya.raman@example.org about the e
   await list.getByRole("tab", { name: /Check these/ }).click();
   step("strictness changes the result without scanning again");
 
+  await require("./ui.cjs").openMore(p);
+  await p.getByText("Got an AI reply?").click();
+  await p.locator("#reply").fill("I emailed [CONTACT_1] today.");
+  assert.equal(await p.getByTestId("reply-restored").innerText(), "I emailed priya.raman@example.org today.");
+  step("an AI reply gets its originals back without a key file");
+
   assert.deepEqual(errors, []);
   console.log("PASS review e2e");
   await b.close();
