@@ -108,51 +108,66 @@ function align(text: string, pieces: string[]): ([number, number] | null)[] {
   });
 }
 
+// A second look at each line on its own (research R1, mirrors models.TokenClassifierOnnx.lines): short context catches
+// values the whole-document pass misses. Only very confident findings are kept. Not on large documents: too slow here.
+const SECOND_LOOK = 0.93, SECOND_LOOK_MAX = 20_000;
+
 async function runTokenModel(text: string, sensitivity: number, from: number, to: number): Promise<Span[]> {
   await loadTokenModel();
   const id2label = (model!.config as unknown as { id2label: Record<string, string> }).id2label;
   const oIdx = Number(Object.entries(id2label).find(([, l]) => l === "O")![0]);
-  const g = glue(text), out: Span[] = [];
-  const parts = chunks(g.text, 1200, 200);
-  for (let c = 0; c < parts.length; c++) {
-    const { off, chunk, cutL, cutR } = parts[c];
-    const inputs = tok!(chunk, { truncation: true, max_length: 512 });
-    const { logits } = (await model!(inputs)) as { logits: Tensor };
-    const [, seq, nl] = logits.dims as number[];
-    const data = logits.data as Float32Array;
-    const ids = Array.from((inputs.input_ids as Tensor).data as BigInt64Array, Number);
-    const offsets = align(chunk, tok!.model.convert_ids_to_tokens(ids));
-    const found: Span[] = [];
-    let cur: Span | null = null;
-    for (let t = 0; t < seq; t++) {
-      const o = offsets[t];
-      if (!o) continue;
-      let mx = -Infinity;
-      for (let k = 0; k < nl; k++) if (data[t * nl + k] > mx) mx = data[t * nl + k];
-      let sum = 0, best = -1, bi = -1, exO = 0;
-      for (let k = 0; k < nl; k++) { const ex = Math.exp(data[t * nl + k] - mx); sum += ex; if (k === oIdx) exO = ex; else if (ex > best) { best = ex; bi = k; } }
-      const pPii = 1 - exO / sum;
-      let type: PiiType | null = null, fine = "";
-      if (pPii >= sensitivity) {
-        fine = id2label[bi].replace(/^[BI]-/, "");
-        type = (FINE_TO_COARSE[fine] ?? (fine in SPEC.groups ? (fine as PiiType) : "FIN_ID")) as PiiType;
+  const out: Span[] = [];
+  /** Scans `source`, which starts at `at` in the document, and adds what scores at least `floor`. */
+  async function scan(source: string, at: number, floor: number, progress?: (f: number) => void) {
+    const g = glue(source), parts = chunks(g.text, 1200, 200);
+    for (let c = 0; c < parts.length; c++) {
+      const { off, chunk, cutL, cutR } = parts[c];
+      const inputs = tok!(chunk, { truncation: true, max_length: 512 });
+      const { logits } = (await model!(inputs)) as { logits: Tensor };
+      const [, seq, nl] = logits.dims as number[];
+      const data = logits.data as Float32Array;
+      const ids = Array.from((inputs.input_ids as Tensor).data as BigInt64Array, Number);
+      const offsets = align(chunk, tok!.model.convert_ids_to_tokens(ids));
+      const found: Span[] = [];
+      let cur: Span | null = null;
+      for (let t = 0; t < seq; t++) {
+        const o = offsets[t];
+        if (!o) continue;
+        let mx = -Infinity;
+        for (let k = 0; k < nl; k++) if (data[t * nl + k] > mx) mx = data[t * nl + k];
+        let sum = 0, best = -1, bi = -1, exO = 0;
+        for (let k = 0; k < nl; k++) { const ex = Math.exp(data[t * nl + k] - mx); sum += ex; if (k === oIdx) exO = ex; else if (ex > best) { best = ex; bi = k; } }
+        const pPii = 1 - exO / sum;
+        let type: PiiType | null = null, fine = "";
+        if (pPii >= sensitivity) {
+          fine = id2label[bi].replace(/^[BI]-/, "");
+          type = (FINE_TO_COARSE[fine] ?? (fine in SPEC.groups ? (fine as PiiType) : "FIN_ID")) as PiiType;
+        }
+        if (type && cur && cur.type === type && o[0] - cur.end <= 1) {
+          cur.end = o[1];
+          if (pPii > (cur.score ?? 0)) { cur.score = pPii; cur.label = fine; }
+        } else {
+          if (cur) found.push(cur);
+          cur = type ? { start: o[0], end: o[1], type, source: SOURCE, score: pPii, label: fine, why: [], sources: [SOURCE] } : null;
+        }
       }
-      if (type && cur && cur.type === type && o[0] - cur.end <= 1) {
-        cur.end = o[1];
-        if (pPii > (cur.score ?? 0)) { cur.score = pPii; cur.label = fine; }
-      } else {
-        if (cur) found.push(cur);
-        cur = type ? { start: o[0], end: o[1], type, source: SOURCE, score: pPii, label: fine, why: [], sources: [SOURCE] } : null;
+      if (cur) found.push(cur);
+      for (const s of found) {
+        // a finding touching an internal chunk edge may be truncated; the overlapping neighbour has it whole
+        if ((cutL && s.start === 0) || (cutR && s.end >= chunk.length)) continue;
+        const [a, b] = g.map(off + s.start, off + s.end);
+        if (b > a && (s.score ?? 0) >= floor) out.push({ ...s, start: at + a, end: at + b, why: [`${DISPLAY}: ${(s.label ?? "").replace(/_/g, " ").toLowerCase()} ${(s.score ?? 0).toFixed(2)}`] });
       }
+      progress?.((c + 1) / parts.length);
     }
-    if (cur) found.push(cur);
-    for (const s of found) {
-      // a finding touching an internal chunk edge may be truncated; the overlapping neighbour has it whole
-      if ((cutL && s.start === 0) || (cutR && s.end >= chunk.length)) continue;
-      const [a, b] = g.map(off + s.start, off + s.end);
-      if (b > a) out.push({ ...s, start: a, end: b, why: [`${DISPLAY}: ${(s.label ?? "").replace(/_/g, " ").toLowerCase()} ${(s.score ?? 0).toFixed(2)}`] });
-    }
-    post({ kind: "progress", stage: `Scanning with ${DISPLAY}`, pct: from + ((to - from) * (c + 1)) / parts.length });
+  }
+  const rows = text.length <= SECOND_LOOK_MAX ? [...text.matchAll(/[^\n]+/g)].filter((m) => m[0].trim().length > 3) : [];
+  const second = rows.length >= 2 ? 0.5 : 0;      // share of the progress bar
+  const report = (share: number) => post({ kind: "progress", stage: `Scanning with ${DISPLAY}`, pct: from + (to - from) * share });
+  await scan(text, 0, 0, (f) => report(f * (1 - second)));
+  if (second) for (let i = 0; i < rows.length; i++) {
+    await scan(rows[i][0], rows[i].index!, SECOND_LOOK);
+    report(1 - second + (second * (i + 1)) / rows.length);
   }
   return out;
 }

@@ -66,6 +66,8 @@ def _session(path: str, threads: int):
     so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     return ort.InferenceSession(path, so, providers=["CPUExecutionProvider"]), so
 
+SECOND_LOOK = 0.93     # see TokenClassifierOnnx.lines
+
 class TokenClassifierOnnx:
     def __init__(self, model_dir: str, threads: int = 0, file: str = "onnx/model_quantized.onnx", max_len: int = 512,
                  stride: int = 64, batch_tokens: int = 4096, glue: bool = True):
@@ -109,6 +111,13 @@ class TokenClassifierOnnx:
             done += len(group)
             if progress: progress(done / len(wins))
         return out
+
+    def lines(self, text: str, sensitivity: float = 0.35, floor: float = SECOND_LOOK) -> list[RawSpan]:
+        """A second look at each line on its own (research R1): short context catches values that the whole-document
+        pass misses. Only very confident findings are kept, or it adds far more noise than it finds."""
+        rows = [(m.start(), m.group()) for m in re.finditer(r"[^\n]+", text) if len(m.group().strip()) > 3]
+        if len(rows) < 2: return []
+        return [RawSpan(a + at, b + at, t, score, lab) for at, line in rows for a, b, t, score, lab in self(line, sensitivity) if score >= floor]
 
     def __call__(self, text: str, sensitivity: float = 0.35, progress=None) -> list[RawSpan]:
         g = Glued(text) if self.glue else None

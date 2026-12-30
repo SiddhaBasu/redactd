@@ -13,6 +13,7 @@ from .types import GLINER_LABELS
 from .post import Span, Options, finalize, spans_json, trim_bounds  # noqa: F401  (re-exported)
 
 MODEL_NAMES = {"openmed": "OpenMed", "gliner": "GLiNER", "distilled": "redactd-small"}
+SECOND_LOOK_MAX = 100_000     # characters; above this the line-by-line second look (models.lines) costs too much
 DEFAULT_MODES = {"rules": [], "standard": ["openmed"], "thorough": ["openmed", "gliner"]}
 
 def _modes_from_env():
@@ -80,6 +81,7 @@ class Pipeline:
                 found = self.model(name)(text, sensitivity, cb, labels)
             else:
                 found = self.model(name)(text, sensitivity, cb)
+                if name == "distilled" and len(text) <= SECOND_LOOK_MAX: found += self.model(name).lines(text, sensitivity)
             for sp in found:
                 raw.append(Span(sp.start, sp.end, sp.type, name, sp.score, sp.label, [f"{disp}: {sp.label.replace('_', ' ')} {sp.score:.2f}"], [name]))
             timings[f"{name}_ms"] = (time.perf_counter() - t) * 1000
