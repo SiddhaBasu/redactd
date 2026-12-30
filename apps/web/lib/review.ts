@@ -4,7 +4,7 @@ import type { PiiType, ReviewSpan, Span } from "./types.ts";
 
 export interface ReviewState { text: string; spans: ReviewSpan[]; focus: number; past: ReviewSpan[][]; future: ReviewSpan[][] }
 export type ReviewAction =
-  | { type: "load"; text: string; spans: Span[]; rejected?: Set<string> }
+  | { type: "load"; text: string; spans: Span[]; rejected?: Set<string>; approved?: Set<string>; autoKeep?: Set<string> }
   | { type: "focus"; id: number }
   | { type: "move"; dir: 1 | -1; among?: (s: ReviewSpan) => boolean }
   | { type: "toggle"; id: number }
@@ -32,14 +32,19 @@ function commit(st: ReviewState, spans: ReviewSpan[], focus = st.focus): ReviewS
 }
 const mapWhere = (spans: ReviewSpan[], pred: (s: ReviewSpan) => boolean, accepted: boolean): ReviewSpan[] => {
   let changed = false;
-  const out = spans.map((s) => (pred(s) && s.accepted !== accepted ? ((changed = true), { ...s, accepted }) : s));
+  const out = spans.map((s) => (pred(s) && s.accepted !== accepted ? ((changed = true), { ...s, accepted, decided: true }) : s));
   return changed ? out : spans;
 };
 
 export function reviewReducer(st: ReviewState, a: ReviewAction): ReviewState {
   switch (a.type) {
     case "load": {
-      const spans = index(a.spans.map((s) => ({ ...s, accepted: !a.rejected?.has(decisionKey(s.type, a.text.slice(s.start, s.end))) })));
+      const spans = index(a.spans.map((s) => {
+        const value = a.text.slice(s.start, s.end), key = decisionKey(s.type, value);
+        if (a.rejected?.has(key)) return { ...s, accepted: false, decided: true };
+        if (a.approved?.has(key)) return { ...s, accepted: true, decided: true };
+        return a.autoKeep?.has(value) ? { ...s, accepted: false, auto: true } : { ...s, accepted: true };
+      }));
       return { text: a.text, spans, focus: -1, past: [], future: [] };   // nothing focused until the user clicks or presses j
     }
     case "focus": return a.id >= -1 && a.id < st.spans.length ? { ...st, focus: a.id } : st;
@@ -54,7 +59,7 @@ export function reviewReducer(st: ReviewState, a: ReviewAction): ReviewState {
     }
     case "toggle": {
       const t = st.spans[a.id];
-      return t ? commit(st, st.spans.map((s) => (s.id === a.id ? { ...s, accepted: !s.accepted } : s)), a.id) : st;
+      return t ? commit(st, st.spans.map((s) => (s.id === a.id ? { ...s, accepted: !s.accepted, decided: true } : s)), a.id) : st;
     }
     case "toggleValue": {
       const t = st.spans[a.id];
@@ -91,7 +96,11 @@ export function reviewReducer(st: ReviewState, a: ReviewAction): ReviewState {
 
 /** Decisions to carry across a re-scan or a policy change: every (type, value) the user chose to keep. */
 export function rejectedKeys(st: ReviewState): Set<string> {
-  return new Set(st.spans.filter((s) => !s.accepted).map((s) => decisionKey(s.type, valueOf(st, s))));
+  return new Set(st.spans.filter((s) => !s.accepted && (!s.auto || s.decided)).map((s) => decisionKey(s.type, valueOf(st, s))));
+}
+/** What the person chose to redact, so that Light does not leave it visible again. */
+export function approvedKeys(st: ReviewState): Set<string> {
+  return new Set(st.spans.filter((s) => s.accepted && s.decided).map((s) => decisionKey(s.type, valueOf(st, s))));
 }
 
 /** All case-insensitive occurrences of `query` as manual findings (the "/" search-and-redact command). */
@@ -113,8 +122,22 @@ export function countsByType(spans: ReviewSpan[]): Partial<Record<PiiType, { n: 
   return c;
 }
 
-/** Findings that deserve a human look first: lowest model confidence first; rule-only findings are confident. */
-export function needsReview(spans: ReviewSpan[], below = 0.7): ReviewSpan[] {
-  return spans.filter((s) => s.score !== null && s.score !== undefined && s.score < below && !(s.sources ?? []).includes("rules") && s.source !== "manual")
-    .sort((a, b) => (a.score as number) - (b.score as number));
+
+const COUNTRY = new Set(["usa", "us", "united states", "canada", "uk", "united kingdom", "ny", "new york", "france", "germany", "india"]);
+
+/** Why a finding looks like it may not need hiding, or null. Only model findings are ever doubted. */
+export function doubt(text: string, s: Span): string | null {
+  if (s.source === "manual" || s.source === "custom" || s.sources?.includes("rules") || s.score === null || s.score === undefined) return null;
+  const v = text.slice(s.start, s.end);
+  if ((s.type === "SECRET" || s.type === "ORG" || s.type === "DEMOGRAPHIC" || s.type === "ADDRESS") && /^[a-z]+( [a-z]+)*$/.test(v)) return "ordinary words";
+  if (s.type === "ADDRESS" && COUNTRY.has(v.toLowerCase().trim())) return "a country or big city on its own";
+  return s.score < 0.8 ? `the model is only ${Math.round(s.score * 100)}% sure` : null;
+}
+
+/** Values whose every occurrence is doubtful, with the reason: hiding or showing is decided per value. */
+export function doubtfulValues(text: string, spans: Span[]): Map<string, string> {
+  const out = new Map<string, string>(), sure = new Set<string>();
+  for (const s of spans) { const v = text.slice(s.start, s.end), why = doubt(text, s); if (why) out.set(v, why); else sure.add(v); }
+  for (const v of sure) out.delete(v);
+  return out;
 }

@@ -11,19 +11,20 @@ import { readPdf, redactPdf, type PdfDoc } from "../../lib/pdf";
 import { count } from "../../lib/analytics";
 import { detectOnServer, extractOnServer, serverHealth } from "../../lib/api";
 import { DEFAULT_POLICY, loadPolicy, optionsFor, presetById, savePolicy, styleFor, type UserPolicy } from "../../lib/presets";
-import { countsByType, emptyReview, rejectedKeys, reviewReducer, searchSpans, valueOf } from "../../lib/review";
+import { approvedKeys, countsByType, doubtfulValues, emptyReview, rejectedKeys, reviewReducer, searchSpans, valueOf } from "../../lib/review";
 import { baseName, buildReport, redactedName, reportMarkdown } from "../../lib/report";
 import { EXAMPLES, SAMPLE_NAME, SAMPLE_TEXT } from "../../lib/sample";
 import { RULES_VERSION } from "../../lib/rules";
 import { hasModel, modelMegabytes } from "../../lib/models";
 import type { DetectMode, OutputStyle, PiiType, ReviewSpan, Span, WorkerResponse } from "../../lib/types";
+import { PeekText } from "../../components/Peek";
 import { Viewer, type ViewerHandle } from "../../components/Viewer";
 import { Sidebar } from "../../components/Sidebar";
 import type { Where } from "../../components/DataPanel";
 import { ShortcutOverlay } from "../../components/Shortcuts";
 import { isColumnar } from "../../lib/layout";
 import { Progress, Segmented, Switch } from "../../components/ui";
-import { choosePreset, DOMAIN_IDS, PRESETS, parseTerms } from "../../lib/presets";
+import { choosePreset, DOMAIN_IDS, PRESETS, parseTerms, STRICTNESS, strictnessById } from "../../lib/presets";
 
 const MAX_BYTES = 1_000_000;
 const NO_SPANS: ReviewSpan[] = [];
@@ -64,8 +65,9 @@ export default function RedactPage() {
   // ---- review
   const [review, dispatch] = useReducer(reviewReducer, emptyReview);
   const [hidden, setHidden] = useState<Set<PiiType>>(new Set());
-  const [below, setBelow] = useState(0.7);
-  const [filterOn, setFilterOn] = useState(false);
+  const [dimSure, setDimSure] = useState(false);
+  const [peek, setPeek] = useState(true);             // hovering a placeholder shows the original
+  const [termsVersion, setTermsVersion] = useState(0);   // remounts the term boxes after a button changed them
   const [view, setView] = useState<"review" | "diff" | "output">("review");
   const [editing, setEditing] = useState(false);      // after a scan the input collapses to one line until "Edit text"
   const [addType, setAddType] = useState<PiiType>("NAME");
@@ -88,8 +90,9 @@ export default function RedactPage() {
   const scanned = scan !== null && review.text === text;
   const spans = scanned ? review.spans : NO_SPANS;   // a stable empty list: a fresh [] each render re-ran the leak-check effect forever
 
-  useEffect(() => { count("visit_redact"); setPolicyState(loadPolicy()); setLoaded(true); try { setColors(localStorage.getItem("redactd.colors") === "1"); } catch { /* private mode */ } }, []);
+  useEffect(() => { count("visit_redact"); setPolicyState(loadPolicy()); setLoaded(true); try { setColors(localStorage.getItem("redactd.colors") === "1"); setPeek(localStorage.getItem("redactd.peek") !== "0"); } catch { /* private mode */ } }, []);
   const chooseColors = (v: boolean) => { setColors(v); try { localStorage.setItem("redactd.colors", v ? "1" : "0"); } catch { /* keep in memory */ } };
+  const choosePeek = (v: boolean) => { setPeek(v); try { localStorage.setItem("redactd.peek", v ? "1" : "0"); } catch { /* keep in memory */ } };
   const showSettings = (v: boolean) => { setSettingsOpen(v); setTab(v ? "settings" : "text"); };
   useEffect(() => {
     const ping = () => serverHealth().then((h) => setServerUp(!!h));
@@ -100,14 +103,14 @@ export default function RedactPage() {
   }, []);
 
   // ---- applying the policy to raw findings (also after a preset / terms change, keeping the user's decisions)
-  const apply = useCallback((raw: Span[], doc: string, pol: UserPolicy, keep?: { rejected: Set<string>; manual: Span[] }) => {
+  const apply = useCallback((raw: Span[], doc: string, pol: UserPolicy, keep?: { rejected: Set<string>; approved: Set<string>; manual: Span[] }) => {
     const fin = finalize(doc, raw, optionsFor(pol));
-    dispatch({ type: "load", text: doc, spans: fin, rejected: keep?.rejected });
+    dispatch({ type: "load", text: doc, spans: fin, rejected: keep?.rejected, approved: keep?.approved, autoKeep: pol.strictness === "light" ? new Set(doubtfulValues(doc, fin).keys()) : undefined });
     if (keep?.manual.length) dispatch({ type: "add", spans: keep.manual });
   }, []);
   const setPolicy = useCallback((p: UserPolicy) => {
     setPolicyState(p); savePolicy(p); setStyleOverride(null);
-    if (scan && review.text === text) apply(scan.raw, text, p, { rejected: rejectedKeys(review), manual: review.spans.filter((s) => s.source === "manual") });
+    if (scan && review.text === text) apply(scan.raw, text, p, { rejected: rejectedKeys(review), approved: approvedKeys(review), manual: review.spans.filter((s) => s.source === "manual") });
   }, [scan, review, text, apply]);
 
   // ---- loading a document
@@ -199,8 +202,18 @@ export default function RedactPage() {
   }, [result, accepted, spans, text]);
 
   // ---- review actions
-  const dimFn = useMemo(() => (filterOn ? (s: ReviewSpan) => !(s.score !== null && s.score !== undefined && s.score < below && !(s.sources ?? []).includes("rules")) : undefined), [filterOn, below]);
-  const among = useMemo(() => (dimFn ? (s: ReviewSpan) => !dimFn(s) : undefined), [dimFn]);
+  const doubts = useMemo(() => doubtfulValues(text, spans), [text, spans]);
+  const isDoubt = useCallback((s: ReviewSpan) => doubts.has(text.slice(s.start, s.end)), [doubts, text]);
+  const dimFn = useMemo(() => (dimSure && doubts.size ? (s: ReviewSpan) => !isDoubt(s) : undefined), [dimSure, doubts, isDoubt]);
+  const among = useMemo(() => (dimFn ? isDoubt : undefined), [dimFn, isDoubt]);
+  const keepDoubts = () => { dispatch({ type: "setAll", accepted: false, among: isDoubt }); setAnnounce("Doubtful findings left visible. Undo brings them back."); };
+  const remember = (list: "allowTerms" | "customTerms", value: string) => {
+    const v = value.trim();
+    const drop = (xs: string[]) => xs.filter((x) => x.toLowerCase() !== v.toLowerCase());
+    setPolicy({ ...policy, allowTerms: drop(policy.allowTerms), customTerms: drop(policy.customTerms), [list]: [...drop(policy[list]), v] });
+    setTermsVersion((n) => n + 1); dispatch({ type: "focus", id: -1 });
+    setAnnounce(`Saved to “${list === "allowTerms" ? "Never" : "Always"} redact” in Settings.`);
+  };
   const focused = review.focus >= 0 ? spans[review.focus] : undefined;
   const addSelection = () => {
     const sel = viewer.current?.selection();
@@ -225,7 +238,7 @@ export default function RedactPage() {
       const act = (fn: () => void) => { e.preventDefault(); fn(); };
       if (k === "j" || k === "ArrowDown") act(() => dispatch({ type: "move", dir: 1, among }));
       else if (k === "k" || k === "ArrowUp") act(() => dispatch({ type: "move", dir: -1, among }));
-      else if (k === "n") act(() => dispatch({ type: "move", dir: 1, among: (s) => s.score !== null && s.score !== undefined && s.score < below && !(s.sources ?? []).includes("rules") }));
+      else if (k === "n") act(() => dispatch({ type: "move", dir: 1, among: isDoubt }));
       else if (k === "x" && f >= 0) act(() => dispatch({ type: "toggle", id: f }));
       else if (k === "X" && f >= 0) act(() => dispatch({ type: "toggleValue", id: f }));
       else if (k === "a" && focused) act(() => { dispatch({ type: "setType", piiType: focused.type, accepted: true }); setAnnounce(`All ${TYPE_INFO[focused.type].label} will be redacted.`); });
@@ -240,7 +253,7 @@ export default function RedactPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [scanned, review.focus, focused, among, below]);
+  }, [scanned, review.focus, focused, among, isDoubt]);
 
   // ---- export
   const versions = scan?.versions ?? {};
@@ -298,13 +311,8 @@ export default function RedactPage() {
   );
   const needsGliner = mode === "thorough" || (mode === "standard" && policy.domain !== "general");
   const modelMb = mode === "rules" ? 0 : modelMegabytes([hasModel("redactd-small") ? "redactd-small" : "openmed-small", ...(needsGliner ? ["gliner"] : [])]);
-  const sensLabel = policy.sensitivity <= 0.3 ? "catch more" : policy.sensitivity >= 0.6 ? "fewer flags" : "balanced";
-  const sensitivity = (
-    <label className="flex items-center gap-2 text-sm" htmlFor="sens">
-      Sensitivity
-      <input id="sens" type="range" min={0.2} max={0.9} step={0.05} value={+(1 - policy.sensitivity).toFixed(2)} onChange={(e) => setPolicyState({ ...policy, sensitivity: +(1 - +e.target.value).toFixed(2) })} aria-valuetext={sensLabel} />
-      <span className="muted text-xs">{sensLabel}</span>
-    </label>
+  const strictness = (
+    <Segmented label="How much to hide" value={policy.strictness} onChange={(v) => setPolicy({ ...policy, strictness: v })} options={STRICTNESS.map((x) => ({ id: x.id, label: x.name }))} />
   );
   const scanButton = (label?: string) => (
     <button type="button" className={`btn ${scanned ? "" : "btn-primary"}`} data-testid="scan" disabled={!text.trim() || !!progress} onClick={runScan}>{progress ? "Scanning…" : label ?? (scanned ? "Scan again" : "Scan for sensitive data")}</button>
@@ -331,13 +339,14 @@ export default function RedactPage() {
         </select>
         <p className="text-xs muted">{presetById(policy.presetId).summary}</p>
       </div>
+      {field("How much to hide", strictness, strictnessById(policy.strictness).note)}
       <details className="rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
         <summary className="cursor-pointer font-semibold">Fine-tune</summary>
         <div className="mt-3 space-y-3">
           <Switch checked={policy.keepLast4} onChange={(v) => setPolicy({ ...policy, keepLast4: v })} label="Keep last 4 digits" />
-          {sensitivity}
         </div>
       </details>
+      <Switch checked={peek} onChange={choosePeek} label="Show originals on hover" hint="Turn off when sharing your screen." />
       <Switch checked={colors} onChange={chooseColors} label="Colour findings by type" hint="Off: one highlight colour, so the text stays easy to read." />
       <p className="text-xs muted">Your policy, terms, review decisions, output and restore key stay in this browser. <a href="/privacy" className="link">Privacy policy</a></p>
     </div>
@@ -346,8 +355,8 @@ export default function RedactPage() {
     <details className="rounded-lg border p-3 text-sm" style={{ borderColor: "var(--border)" }}>
       <summary className="cursor-pointer font-semibold">Always / never redact these terms</summary>
       <div className="mt-3 space-y-3">
-        <div><label className="label" htmlFor="ct">Always redact</label><textarea id="ct" key={`ct-${loaded}`} className="input mono h-20" placeholder="Project names, client names… one per line" defaultValue={policy.customTerms.join("\n")} onChange={(e) => setPolicy({ ...policy, customTerms: parseTerms(e.target.value) })} /></div>
-        <div><label className="label" htmlFor="at">Never redact</label><textarea id="at" key={`at-${loaded}`} className="input mono h-20" placeholder="Your company name…" defaultValue={policy.allowTerms.join("\n")} onChange={(e) => setPolicy({ ...policy, allowTerms: parseTerms(e.target.value) })} /></div>
+        <div><label className="label" htmlFor="ct">Always redact</label><textarea id="ct" key={`ct-${loaded}-${termsVersion}`} className="input mono h-20" placeholder="Project names, client names… one per line" defaultValue={policy.customTerms.join("\n")} onChange={(e) => setPolicy({ ...policy, customTerms: parseTerms(e.target.value) })} /></div>
+        <div><label className="label" htmlFor="at">Never redact</label><textarea id="at" key={`at-${loaded}-${termsVersion}`} className="input mono h-20" placeholder="Your company name…" defaultValue={policy.allowTerms.join("\n")} onChange={(e) => setPolicy({ ...policy, allowTerms: parseTerms(e.target.value) })} /></div>
       </div>
       <p className="mt-2 text-xs muted">Stored in this browser only; never sent to our servers.</p>
     </details>
@@ -418,10 +427,11 @@ export default function RedactPage() {
       height="var(--ws-body)" mono={columnar} colorKey={colors}
       onFocus={(id) => dispatch({ type: "focus", id })} onToggle={(id) => dispatch({ type: "toggle", id })} onToggleValue={(id) => dispatch({ type: "toggleValue", id })}
       onRetype={(id, t) => dispatch({ type: "retype", id, piiType: t })} onRemove={(id) => dispatch({ type: "remove", id })}
+      peek={peek} onNever={(v) => remember("allowTerms", v)} onAlways={(v) => remember("customTerms", v)}
       sameValueCount={(id) => (spans[id] ? sameCount.get(valueOf({ text }, spans[id])) ?? 1 : 1)} />
   );
   const sidebarEl = (
-    <Sidebar text={text} spans={spans} focus={review.focus} hidden={hidden} below={below} filterOn={filterOn} onBelow={setBelow} onFilter={setFilterOn}
+    <Sidebar text={text} spans={spans} hidden={hidden} doubts={doubts} dimSure={dimSure} onDimSure={setDimSure} onKeepDoubts={keepDoubts}
       onFocus={(id) => { dispatch({ type: "focus", id }); viewer.current?.scrollToSpan(id); }}
       onType={(t, on) => dispatch({ type: "setType", piiType: t, accepted: on })} onAll={(on) => dispatch({ type: "setAll", accepted: on })}
       onHide={(t) => setHidden((h) => { const n = new Set(h); if (n.has(t)) n.delete(t); else n.add(t); return n; })}
@@ -429,9 +439,8 @@ export default function RedactPage() {
   );
   const diffHeader = view === "diff" && <div className="grid grid-cols-2 text-xs font-semibold uppercase tracking-wide muted" style={{ paddingRight: 14 }}><div className="px-3">Original · click a highlight to keep it</div><div className="px-3">What they receive</div></div>;
   const outputPre = (h: string) => result && (
-    <pre className={`mono ${h} overflow-auto whitespace-pre-wrap break-words rounded-lg border p-3 text-[13px] leading-6`} style={{ borderColor: "var(--border)", background: "var(--surface)" }} tabIndex={0} aria-label="Redacted output preview" data-testid="output">
-      {result.output.length > 20_000 ? result.output.slice(0, 20_000) + "\n… (preview shortened; the download is complete)" : result.output}
-    </pre>
+    <PeekText output={result.output} marks={result.marks} originals={accepted.map((x) => text.slice(x.start, x.end))} on={peek} testId="output" label="Redacted output preview"
+      className={`mono ${h} overflow-auto whitespace-pre-wrap break-words rounded-lg border p-3 text-[13px] leading-6`} />
   );
   const styleSeg = <Segmented label="Output style" value={style} onChange={(s) => setStyleOverride(s)} options={[{ id: "placeholder", label: "Reversible [NAME_1]" }, { id: "label", label: "Labels [NAME]" }, { id: "block", label: "Blocks ████" }]} />;
   const downloadBtn = result && (<>
@@ -501,6 +510,16 @@ export default function RedactPage() {
             <button type="button" className="ws-help btn btn-ghost btn-sm" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts">?</button>
           </div>
           {docBar}
+          {reviewing && (
+            <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="strictness">
+              <span className="muted">Hide</span>{strictness}
+              {doubts.size > 0 && (<>
+                <span className="muted" role="status">{doubts.size} doubtful value{doubts.size === 1 ? "" : "s"}{policy.strictness === "light" ? " (starting visible)" : ""}</span>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setListOpen(true); setDimSure(true); setTab("findings"); }}>Check them</button>
+                {accepted.some(isDoubt) && <button type="button" className="btn btn-ghost btn-sm" onClick={keepDoubts}>Keep all visible</button>}
+              </>)}
+            </div>
+          )}
           {reviewing && (
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Redact by category">
               <h2 className="sr-only">{accepted.length} of {spans.length} found items redacted</h2>

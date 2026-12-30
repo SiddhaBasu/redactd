@@ -18,11 +18,14 @@ export interface Span {
   why?: string[];
   sources?: string[];
 }
-export interface ReviewSpan extends Span { id: number; accepted: boolean }
+/** decided: the person chose; auto: left visible by the Light setting. */
+export interface ReviewSpan extends Span { id: number; accepted: boolean; decided?: boolean; auto?: boolean }
 
 /** Mirrors redactd.post.Options */
 export interface Options {
   sensitivity: number;
+  /** Browser only: drop findings of the word-level model below this score when no rule backs them. 0 = keep all. */
+  minScore?: number;
   thresholds?: Record<string, Record<string, number>> | null;
   soloThresholds?: Record<string, Record<string, number>> | null;
   orgAllowlist: boolean;

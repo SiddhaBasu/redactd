@@ -182,6 +182,7 @@ function passesFilters(text: string, sp: Span, o: Options, allow: Set<string>): 
 }
 function aboveThreshold(sp: Span, o: Options): boolean {
   if (sp.score === null || sp.score === undefined) return true;
+  if ((sp.source === "distilled" || sp.source === "openmed") && !sp.sources?.includes("rules") && sp.score < (o.minScore ?? 0)) return false;
   const table = (o.thresholds ?? LEX.thresholds) as Record<string, Record<string, number>>;
   return sp.score >= Math.max(table[sp.source]?.[sp.type] ?? 0, 0);
 }

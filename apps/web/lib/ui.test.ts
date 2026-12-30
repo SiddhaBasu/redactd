@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { firstSpanAfter, rowAt, wrapRows } from "./layout.ts";
-import { countsByType, emptyReview, needsReview, rejectedKeys, reviewReducer, searchSpans, type ReviewState } from "./review.ts";
+import { approvedKeys, doubt, doubtfulValues, countsByType, emptyReview, rejectedKeys, reviewReducer, searchSpans, type ReviewState } from "./review.ts";
 import { choosePreset, PRESETS, DEFAULT_POLICY, optionsFor, parseTerms, presetById, styleFor } from "./presets.ts";
 import { buildReport, redactedName, reportMarkdown } from "./report.ts";
 import { detectRules } from "./rules.ts";
@@ -80,11 +80,10 @@ test("review: manual additions replace what they overlap, search-and-redact find
   s = reviewReducer(s, { type: "undo" }); s = reviewReducer(s, { type: "undo" }); s = reviewReducer(s, { type: "undo" });
   assert.equal(s.spans[1].source, "gliner");
 });
-test("review: decisions survive a re-scan; needs-review queue is lowest confidence first; counts", () => {
+test("review: decisions survive a re-scan; needs-review qudecisions survive a reload; counts", () => {
   let s = reviewReducer(load(), { type: "toggleValue", id: 0 });
   const re = reviewReducer(emptyReview, { type: "load", text: T, spans: s.spans, rejected: rejectedKeys(s) });
   assert.deepEqual(on(re), [false, true, false, true]);
-  assert.deepEqual(needsReview(load().spans).map((x) => T.slice(x.start, x.end)), ["Daniel Okafor"]);
   assert.deepEqual(countsByType(s.spans), { NAME: { n: 3, on: 1 }, ORG: { n: 1, on: 1 } });
 });
 
@@ -140,4 +139,27 @@ test("preset: Financial keeps dates and the last 4 digits; leaving it restores f
   assert.equal(fin.keepLast4, true);
   assert.deepEqual(optionsFor(fin).excludeTypes, ["DATE"]);
   assert.equal(choosePreset(fin, "standard").keepLast4, false);
+});
+
+test("doubts: unsure model findings only, per value", () => {
+  const t = "the card from Canada for Jane Roe, card";
+  const sp = (a: number, b: number, type: Span["type"], score: number | null, source = "distilled"): Span => ({ start: a, end: b, type, score, source, sources: [source] });
+  assert.equal(doubt(t, sp(4, 8, "SECRET", 0.99)), "ordinary words");
+  assert.match(doubt(t, sp(14, 20, "ADDRESS", 0.99))!, /country/);
+  assert.equal(doubt(t, sp(25, 33, "NAME", 0.95)), null);
+  assert.match(doubt(t, sp(25, 33, "NAME", 0.7))!, /70% sure/);
+  assert.equal(doubt(t, sp(4, 8, "SECRET", null, "rules")), null);
+  // one confident or rule-backed occurrence makes the whole value not doubtful
+  assert.equal(doubtfulValues(t, [sp(4, 8, "SECRET", 0.99), sp(35, 39, "SECRET", null, "rules")]).size, 0);
+});
+
+test("light: doubtful values start visible, and a choice outlives a reload", () => {
+  const spans = load().spans, autoKeep = new Set(["Daniel Okafor"]);
+  let s = reviewReducer(emptyReview, { type: "load", text: T, spans, autoKeep });
+  const at = s.spans.findIndex((x) => T.slice(x.start, x.end) === "Daniel Okafor");
+  assert.equal(s.spans[at].accepted, false);
+  assert.equal(rejectedKeys(s).size, 0, "left visible by the setting, not by the person");
+  s = reviewReducer(s, { type: "toggle", id: at });
+  const again = reviewReducer(emptyReview, { type: "load", text: T, spans, autoKeep, approved: approvedKeys(s), rejected: rejectedKeys(s) });
+  assert.equal(again.spans[at].accepted, true);
 });

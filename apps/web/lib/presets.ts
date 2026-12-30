@@ -21,14 +21,22 @@ export const presetById = (id: string) => PRESETS.find((p) => p.id === id) ?? PR
 /** Switching preset also sets the options that belong to it. */
 export const choosePreset = (policy: UserPolicy, id: string): UserPolicy => ({ ...policy, presetId: presetById(id).id, keepLast4: presetById(id).keepLast4 ?? false });
 
-export interface UserPolicy { presetId: string; keepLast4: boolean; customTerms: string[]; allowTerms: string[]; sensitivity: number; domain: Domain }
-export const DEFAULT_POLICY: UserPolicy = { presetId: "standard", keepLast4: false, customTerms: [], allowTerms: [], sensitivity: DEFAULT_OPTIONS.sensitivity, domain: "general" };
+/** How readily the model's findings are hidden. Chosen on the dev sets: see docs/ROADMAP.md. */
+export type Strictness = "careful" | "balanced" | "light";
+export const STRICTNESS: { id: Strictness; name: string; minScore: number; note: string }[] = [
+  { id: "careful", name: "Careful", minScore: 0, note: "Hides everything the detectors flag. Most over-redaction." },
+  { id: "balanced", name: "Balanced", minScore: 0.65, note: "Leaves out findings the model is unsure of." },
+  { id: "light", name: "Light", minScore: 0.65, note: "Also starts doubtful findings as visible. Check them: more can slip through." },
+];
+export const strictnessById = (id: unknown) => STRICTNESS.find((s) => s.id === id) ?? STRICTNESS[1];
+export interface UserPolicy { presetId: string; keepLast4: boolean; customTerms: string[]; allowTerms: string[]; sensitivity: number; domain: Domain; strictness: Strictness }
+export const DEFAULT_POLICY: UserPolicy = { presetId: "standard", keepLast4: false, customTerms: [], allowTerms: [], sensitivity: DEFAULT_OPTIONS.sensitivity, domain: "general", strictness: "balanced" };
 export const DOMAIN_IDS: Domain[] = ["general", "medical"];
 
 /** Detection options for a preset plus the user's own settings. */
 export function optionsFor(policy: UserPolicy): Options {
   const p = presetById(policy.presetId);
-  return { ...DEFAULT_OPTIONS, ...p.options, excludeTypes: [...(p.options.excludeTypes ?? [])] as PiiType[], sensitivity: policy.sensitivity,
+  return { ...DEFAULT_OPTIONS, ...p.options, excludeTypes: [...(p.options.excludeTypes ?? [])] as PiiType[], sensitivity: policy.sensitivity, minScore: strictnessById(policy.strictness).minScore,
     keepLast4: policy.keepLast4, customTerms: cleanTerms(policy.customTerms), allowTerms: cleanTerms(policy.allowTerms) };
 }
 export const styleFor = (policy: UserPolicy): OutputStyle => presetById(policy.presetId).style;
@@ -47,7 +55,7 @@ export function loadPolicy(): UserPolicy {
     if (!raw || typeof raw !== "object") return DEFAULT_POLICY;
     return { presetId: presetById(String(raw.presetId)).id, keepLast4: !!raw.keepLast4, customTerms: cleanTerms(Array.isArray(raw.customTerms) ? raw.customTerms.map(String) : []),
       allowTerms: cleanTerms(Array.isArray(raw.allowTerms) ? raw.allowTerms.map(String) : []),
-      sensitivity: typeof raw.sensitivity === "number" && raw.sensitivity >= 0.1 && raw.sensitivity <= 0.8 ? raw.sensitivity : DEFAULT_POLICY.sensitivity,
+      sensitivity: DEFAULT_POLICY.sensitivity, strictness: strictnessById(raw.strictness).id,
       domain: DOMAIN_IDS.includes(raw.domain) ? raw.domain : "general" };
   } catch { return DEFAULT_POLICY; }
 }

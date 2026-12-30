@@ -10,6 +10,7 @@ import { firstSpanAfter, rowAt, wrapRows, type Metrics, type Rows } from "../lib
 import { SOURCE_NAMES, TYPE_INFO, TYPES } from "../lib/labels";
 import type { PiiType, ReviewSpan } from "../lib/types";
 import { typeClass } from "./ui";
+import { usePeek } from "./Peek";
 
 export const ROW_H = 24;
 const PAD_X = 12, OVERSCAN = 12, POP_W = 340;
@@ -26,6 +27,9 @@ interface Props {
   mono?: boolean;
   /** redraw the minimap when the highlight colours change */
   colorKey?: boolean;
+  /** show the original on hovering a placeholder */
+  peek?: boolean;
+  onNever?: (value: string) => void; onAlways?: (value: string) => void;
 }
 
 /** Width of one character (monospace) or of each code point (proportional), measured in the viewer's own font. */
@@ -72,11 +76,11 @@ const Row = memo(function Row({ text, a, b, top, spans, i0, focus, hidden, dim, 
     if (from > pos) out.push(text.slice(pos, from));
     if (side === "out" && s.accepted) {
       // show the replacement once, where the finding starts
-      if (s.start >= a) out.push(<span key={s.id} className="rep">{replacements?.[s.id] ?? "█"}</span>);
+      if (s.start >= a) out.push(<span key={s.id} className="rep" data-id={s.id} data-peek={s.id}>{replacements?.[s.id] ?? "█"}</span>);
     } else {
       const first = s.start >= a;
       out.push(
-        <mark key={s.id + (first ? "" : "c")} id={first && side === "orig" ? `f-${s.id}` : undefined} data-id={s.id} className={`f ${typeClass(s.type)}`}
+        <mark key={s.id + (first ? "" : "c")} data-peek={s.id} id={first && side === "orig" ? `f-${s.id}` : undefined} data-id={s.id} className={`f ${typeClass(s.type)}`}
           data-off={s.accepted ? undefined : "1"} data-focus={s.id === focus ? "1" : undefined} data-dim={dim?.(s) ? "1" : undefined} data-plain={hidden.has(s.type) ? "1" : undefined}>
           {text.slice(from, to)}
         </mark>,
@@ -176,7 +180,7 @@ export const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(p, ref) {
   // ---- popover for the focused finding
   const f = focus >= 0 ? spans[focus] : undefined;
   let pop: ReactNode = null;
-  if (f && mode !== "output") {
+  if (f) {
     const r = rowAt(rows, f.start);
     let x = 0;
     if (mono) x = (f.start - rows.start[r]) * charW;
@@ -184,7 +188,8 @@ export const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(p, ref) {
     const left = Math.max(8, Math.min(size.w - POP_W - 24, PAD_X + x - 12));
     const below = (r + 1) * ROW_H + 6;
     pop = <FindingPopover span={f} value={text.slice(f.start, f.end)} style={{ top: below, left, width: Math.min(POP_W, size.w - 16) }} same={p.sameValueCount(f.id)}
-      onToggle={() => p.onToggle(f.id)} onToggleValue={() => p.onToggleValue(f.id)} onRetype={(t) => p.onRetype(f.id, t)} onRemove={() => p.onRemove(f.id)} />;
+      onToggle={() => p.onToggle(f.id)} onToggleValue={() => p.onToggleValue(f.id)} onRetype={(t) => p.onRetype(f.id, t)} onRemove={() => p.onRemove(f.id)}
+      onNever={p.onNever && (() => p.onNever!(text.slice(f.start, f.end)))} onAlways={p.onAlways && (() => p.onAlways!(text.slice(f.start, f.end)))} />;
   }
 
   // ---- minimap (scrollbar markers)
@@ -220,7 +225,17 @@ export const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(p, ref) {
     el.scrollTop = Math.max(0, (rows.count * ROW_H <= size.h ? frac * size.h : frac * total) - size.h / 2);
   };
 
+  const { handlers: peekOn, node: peekNode } = usePeek((k, el) => {
+    const s = spans[Number(k)];
+    if (!s) return null;
+    if (el.classList.contains("rep")) return { title: "Original", value: text.slice(s.start, s.end) };
+    const rep = s.accepted ? p.replacements?.[s.id] : "";
+    return { title: s.accepted ? "Will be replaced with" : "Stays visible", value: s.accepted ? rep || TYPE_INFO[s.type].short : text.slice(s.start, s.end) };
+  }, !!p.peek && focus < 0);
+
   const onClick = (e: React.MouseEvent) => {
+    const rep = (e.target as HTMLElement).closest<HTMLElement>(".rep[data-id]");
+    if (rep) return p.onFocus(Number(rep.dataset.id));       // a placeholder opens the card; it never toggles
     const m = (e.target as HTMLElement).closest<HTMLElement>("mark[data-id]");
     if (!m || (window.getSelection() && !window.getSelection()!.isCollapsed)) return;
     const id = Number(m.dataset.id);
@@ -229,17 +244,18 @@ export const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(p, ref) {
 
   return (
     // fits short documents; while the detail card is open there is room below the last line for it
-    <div className="relative flex" style={{ height: p.height ?? `min(62vh, 640px, ${Math.max(120, total + (pop ? 230 : 18))}px)` }}>
+    <div className="relative flex" style={{ height: p.height ?? `min(62vh, 640px, ${Math.max(120, total + (pop ? 270 : 18))}px)` }}>
       <span aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0 h-0 w-0 overflow-hidden"><span ref={probe} className={`doc ${mono ? "doc-mono" : ""} absolute whitespace-nowrap`}>{"0".repeat(40)}</span></span>
-      <div ref={scroller} onScroll={onScroll} onClick={onClick} tabIndex={0} role="group" data-testid="viewer"
+      <div ref={scroller} onClick={onClick} {...peekOn} onScroll={() => { onScroll(); peekOn.onScroll(); }} tabIndex={0} role="group" data-testid="viewer"
         aria-label={`Document with ${spans.length} findings. Press j or k to move between findings, x to redact or keep, question mark for all shortcuts.`}
         aria-activedescendant={f ? `f-${f.id}` : undefined}
         className={`doc ${mono ? "doc-mono" : ""} relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-l-lg`} style={{ background: mode === "diff" ? "linear-gradient(90deg, var(--surface) 50%, var(--surface-2) 50%)" : "var(--surface)", border: "1px solid var(--border)", overscrollBehavior: "contain" }}>
-        <div style={{ height: total + (pop ? 220 : 0), position: "relative" }}>
+        <div style={{ height: total + (pop ? 260 : 0), position: "relative" }}>
           {rendered}
           {pop}
         </div>
       </div>
+      {peekNode}
       <canvas ref={canvas} onPointerDown={mapJump} onPointerMove={(e) => e.buttons === 1 && mapJump(e)} aria-hidden="true" data-testid="minimap"
         className="flex-none cursor-pointer rounded-r-lg" style={{ width: 14, height: "100%", background: "var(--surface-2)", border: "1px solid var(--border)", borderLeft: 0, touchAction: "none" }} />
     </div>
@@ -251,8 +267,8 @@ function RowWrap({ children, side, top }: { children: ReactNode; side: "orig" | 
   return <div data-side={side} style={top === undefined ? undefined : { position: "absolute", left: 0, right: 0, top, height: ROW_H }} className="doc-rowwrap">{children}</div>;
 }
 
-function FindingPopover({ span: s, value, style, same, onToggle, onToggleValue, onRetype, onRemove }: {
-  span: ReviewSpan; value: string; style: CSSProperties; same: number; onToggle: () => void; onToggleValue: () => void; onRetype: (t: PiiType) => void; onRemove: () => void;
+function FindingPopover({ span: s, value, style, same, onToggle, onToggleValue, onRetype, onRemove, onNever, onAlways }: {
+  span: ReviewSpan; value: string; style: CSSProperties; same: number; onToggle: () => void; onToggleValue: () => void; onRetype: (t: PiiType) => void; onRemove: () => void; onNever?: () => void; onAlways?: () => void;
 }) {
   const info = TYPE_INFO[s.type];
   const conf = s.score === null || s.score === undefined ? null : Math.round(s.score * 100);
@@ -279,6 +295,12 @@ function FindingPopover({ span: s, value, style, same, onToggle, onToggleValue, 
         </select>
         {(s.source === "manual" || s.source === "custom") && <button type="button" className="btn btn-sm" onClick={onRemove}>Remove</button>}
       </div>
+      {(onNever || onAlways) && (
+        <div className="mt-2 flex flex-wrap gap-2 border-t pt-2" style={{ borderColor: "var(--border)" }}>
+          {onNever && <button type="button" className="btn btn-ghost btn-sm" onClick={onNever}>Never redact this</button>}
+          {onAlways && s.source !== "custom" && <button type="button" className="btn btn-ghost btn-sm" onClick={onAlways}>Always redact this</button>}
+        </div>
+      )}
     </div>
   );
 }
