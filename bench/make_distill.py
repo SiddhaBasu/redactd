@@ -54,9 +54,18 @@ def main():
     random.shuffle(rows)
     print(len(nem), "nemotron +", len(gf), "gretel-fin train +", len(adv), "adversarial-train =", len(rows), "docs", flush=True)
     out = f"{ROOT}/data/processed/train_distill.jsonl"; n = 0
-    with ProcessPoolExecutor(int(os.environ.get("WORKERS", os.cpu_count())), initializer=_init) as ex, open(out, "w") as f:
+    done = set()
+    if os.path.exists(out):      # labelling takes hours: carry on where a stopped run left off
+        good = []
+        for line in open(out):
+            try: done.add(json.loads(line)["id"]); good.append(line)
+            except json.JSONDecodeError: pass
+        open(out, "w").writelines(good)
+    rows = [r for r in rows if r["id"] not in done]
+    print(len(done), "already labelled,", len(rows), "to go", flush=True)
+    with ProcessPoolExecutor(int(os.environ.get("WORKERS", os.cpu_count())), initializer=_init) as ex, open(out, "a") as f:
         for r in ex.map(_label, rows, chunksize=8):
-            f.write(json.dumps(r, ensure_ascii=False) + "\n"); n += 1
+            f.write(json.dumps(r, ensure_ascii=False) + "\n"); f.flush(); n += 1
             if n % 500 == 0: print(n, "labelled", flush=True)
     print("wrote", out)
 
