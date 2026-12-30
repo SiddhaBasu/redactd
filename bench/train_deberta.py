@@ -1,4 +1,5 @@
-"""B1 step 3: train the single distilled token classifier (BIO over the 10 coarse types) on CPU.
+"""B1 step 3: train the single distilled token classifier (BIO over the 10 coarse types), on a GPU if there is one,
+otherwise on CPU. SEED=n changes the shuffling and the new layer's starting weights.
 
     BASE=microsoft/deberta-v3-xsmall OUT=models/redactd-xsmall EPOCHS=2 python bench/train_deberta.py
 
@@ -15,7 +16,9 @@ from coarse import TYPES
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 E = os.environ.get
 torch.set_num_threads(int(E("THREADS", 3)))
-random.seed(0); torch.manual_seed(0)
+SEED = int(E("SEED", 0))
+random.seed(SEED); torch.manual_seed(SEED)
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 BASE = E("BASE", "microsoft/deberta-v3-xsmall"); OUT = os.path.join(ROOT, E("OUT", "models/redactd-xsmall"))
 MAXLEN, STRIDE, BS, EPOCHS, LR = int(E("MAXLEN", 256)), 64, int(E("BS", 16)), float(E("EPOCHS", 2)), float(E("LR", 8e-5))
 NDOCS, SAVE_EVERY, MAX_MIN = int(E("NDOCS", 0)), int(E("SAVE_EVERY", 250)), float(E("MAX_MINUTES", 0))
@@ -44,9 +47,9 @@ def encode(r):
     return out
 
 data = [x for r in rows for x in encode(r)]
-print("docs", len(rows), "windows", len(data), "base", BASE, flush=True)
+print("docs", len(rows), "windows", len(data), "base", BASE, "device", DEVICE, "seed", SEED, flush=True)
 model = AutoModelForTokenClassification.from_pretrained(OUT if resume else BASE, num_labels=len(labels), dtype=torch.float32,
-            id2label=dict(enumerate(labels)), label2id=l2i)
+            id2label=dict(enumerate(labels)), label2id=l2i).to(DEVICE)     # float32 on the GPU too: DeBERTa-v3 in fp16 is prone to NaN
 opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.01)
 steps = int(len(data) / BS * EPOCHS)
 sch = get_linear_schedule_with_warmup(opt, int(0.06 * steps), steps)
@@ -69,7 +72,7 @@ while step < steps and not stop:
         ids = torch.tensor([x[0] + [tok.pad_token_id] * (L - len(x[0])) for x in b])
         att = torch.tensor([[1] * len(x[0]) + [0] * (L - len(x[0])) for x in b])
         lab = torch.tensor([x[1] + [-100] * (L - len(x[1])) for x in b])
-        loss = model(input_ids=ids, attention_mask=att, labels=lab).loss
+        loss = model(input_ids=ids.to(DEVICE), attention_mask=att.to(DEVICE), labels=lab.to(DEVICE)).loss
         if not torch.isfinite(loss):
             raise SystemExit(f'non-finite loss at step {step}; aborting (check dtype / LR)')
         loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
