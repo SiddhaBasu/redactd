@@ -15,14 +15,18 @@
 - [ ] Publish the extension: Chrome Web Store developer account (one-time fee), upload
       `apps/extension/redactd-extension.zip` (built by `npm run extension`), add screenshots and the privacy policy link.
 
+- [ ] Test the extension's send warning by hand on ChatGPT, Claude and Gemini before publishing it.
+- [ ] Watch five people use the site (`USABILITY_TEST.md`).
+
 ## Product, in suggested order
 - [x] Launch basics: sitemap, robots file, link preview image, anonymous counts, feedback link.
-- [ ] AI round trip: paste, copy, paste the reply back, names restored, without a key file.
+- [x] AI round trip: paste, copy, paste the reply back, names restored, without a key file.
+- [x] Review aids, page preview, screenshots and scans (beta), extension send warning (see `ROADMAP.md`).
 - [ ] Pricing page: free now, Pro planned, with a way to register interest (no payments yet).
 - [ ] A page per task (bank statement, CV, contract, medical note).
 - [x] PDF in, redacted PDF out, with the text underneath removed.
 - [x] Browser extension (built and tested; not yet in the store).
 
 ## Investigate later
-- [ ] Image and scanned-document redaction: designed in `IMAGE_REDACTION.md`, not built.
+- [ ] Image redaction, next steps: a real test set of scans and photos, then phone photos (`IMAGE_REDACTION.md`).
 - [ ] Windows and Mac download.

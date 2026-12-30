@@ -14,7 +14,7 @@ import { count } from "../../lib/analytics";
 import { detectOnServer, extractOnServer, serverHealth } from "../../lib/api";
 import { DEFAULT_POLICY, loadPolicy, optionsFor, presetById, savePolicy, styleFor, type UserPolicy } from "../../lib/presets";
 import { approvedKeys, countsByType, doubtfulValues, emptyReview, rejectedKeys, reviewReducer, searchSpans, valueOf } from "../../lib/review";
-import { baseName, buildReport, redactedName, reportMarkdown } from "../../lib/report";
+import { baseName, buildReport, redactedName, reportMarkdown, sha256 } from "../../lib/report";
 import { EXAMPLES, SAMPLE_NAME, SAMPLE_TEXT } from "../../lib/sample";
 import { RULES_VERSION } from "../../lib/rules";
 import { hasModel, modelMegabytes } from "../../lib/models";
@@ -265,7 +265,7 @@ export default function RedactPage() {
 
   // ---- export
   const versions = scan?.versions ?? {};
-  const report = () => buildReport({ chars: text.length, fileName, where: scan?.where ?? where, mode: scan?.mode ?? mode, ms: scan?.ms ?? null, versions, presetName: presetById(policy.presetId).name, documentType: DOMAINS[policy.domain].name,
+  const report = async () => buildReport({ sha256: result ? await sha256(result.output) : undefined, chars: text.length, fileName, where: scan?.where ?? where, mode: scan?.mode ?? mode, ms: scan?.ms ?? null, versions, presetName: presetById(policy.presetId).name, documentType: DOMAINS[policy.domain].name,
     style, options: optionsFor(policy), spans, leaks: leaks?.length ?? 0 });
   const strength = passwordStrength(password);
   async function downloadKey() {
@@ -468,8 +468,8 @@ export default function RedactPage() {
   </>);
   const copyBtn = <button type="button" className="btn" disabled={leakFail || leaks === null} onClick={copyOut}>{copied ? "Copied ✓" : "Copy"}</button>;
   const reportBtns = (<>
-    <button type="button" className="btn" onClick={() => download(`${baseName(fileName)}.redaction-report.md`, reportMarkdown(report()), "text/markdown;charset=utf-8")}>Download report</button>
-    <button type="button" className="btn btn-ghost btn-sm" onClick={() => download(`${baseName(fileName)}.redaction-report.json`, JSON.stringify(report(), null, 2), "application/json")}>report as JSON</button>
+    <button type="button" className="btn" onClick={async () => download(`${baseName(fileName)}.redaction-report.md`, reportMarkdown(await report()), "text/markdown;charset=utf-8")}>Download report</button>
+    <button type="button" className="btn btn-ghost btn-sm" onClick={async () => download(`${baseName(fileName)}.redaction-report.json`, JSON.stringify(await report(), null, 2), "application/json")}>report as JSON</button>
   </>);
   const leakAlert = leakFail && <p className="alert alert-danger" role="alert">A value you are redacting still appears elsewhere in the output. Use “Search and redact” for it, or keep every occurrence, before downloading.</p>;
   const restoreKey = style === "placeholder" && (

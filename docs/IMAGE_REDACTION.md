@@ -1,5 +1,12 @@
 # Image and scanned-document redaction: design
 
+**Status (step 1 built, beta).** Screenshots, pictures and scanned PDFs are read in the browser with tesseract.js
+(`apps/web/lib/ocr.ts`), reviewed on a page view with hand-drawn boxes, painted into the pixels, and read again before
+download. Tesseract was chosen over the PaddleOCR in this design because step 1 only covers screenshots and clean scans,
+where it did at least as well (table below) and is far smaller to ship. Phone photos still need the second engine.
+Measured with `python bench/ocr_cover.py` (250 synthetic identifiers, share of each at least 95% covered): ordinary scans
+99.6%, clean renders 96.0%. The 99% bar below has **not** been shown on a real test set, which does not exist yet.
+
 Status: design only, nothing built. 29 December 2026.
 
 ## Goal and rules

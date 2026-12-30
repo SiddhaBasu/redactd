@@ -127,7 +127,7 @@ test("exported report has counts and versions but no values", () => {
   const dump = JSON.stringify(r) + reportMarkdown(r);
   for (const v of ["Priya", "Raman", "Okafor", "4111", "0049821774471", "Northgate", "Boise", "123-45-6789"]) assert.ok(!dump.includes(v), v);
   assert.equal(r.findings.total, spans.length); assert.equal(r.findings.kept, 1); assert.equal(r.policy.customTerms, 1); assert.equal(r.leakCheck.passed, true);
-  assert.match(reportMarkdown(r), /\| Financial IDs \| \d+ \| \d+ \| \d+ \|/); assert.equal(r.processing.seconds, 1.2); assert.equal(r.generated, "2026-11-13T00:00:00.000Z");
+  assert.match(reportMarkdown(r), /\| Financial IDs \| Account or payment identifier \| \d+ \| \d+ \| \d+ \|/); assert.equal(r.processing.seconds, 1.2); assert.equal(r.generated, "2026-11-13T00:00:00.000Z");
 });
 test("download name keeps the original extension", () => {
   assert.equal(redactedName("statement.md"), "statement.redacted.md"); assert.equal(redactedName("notes.txt"), "notes.redacted.txt");

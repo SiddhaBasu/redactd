@@ -52,6 +52,8 @@ export default function Privacy() {
           <li>Placeholders such as [NAME_1] are reversible by anyone who holds both the restore key file and its password. Keep them apart from the redacted file.</li>
           <li>If you lose the restore key or forget its password, nobody can recover the original values.</li>
           <li>PDF files are read and redrawn in your browser: the file is not uploaded, though in server mode its text is sent for scanning. Word and Outlook files are converted to text on the server. Email attachments are listed by name; their content is read only if you ask.</li>
+          <li>Screenshots, pictures and scanned PDFs are read in your browser. The picture is never uploaded, though in server mode the text read from it is sent for scanning. Reading pictures is in beta and makes mistakes: check every page, and draw boxes over signatures, faces and handwriting.</li>
+          <li>An AI reply you paste back to restore names stays in your browser and is not sent anywhere.</li>
         </ul>
       </section>
       <Section title="Anonymous totals">
@@ -59,7 +61,7 @@ export default function Privacy() {
       </Section>
 
       <Section title="The browser extension">
-        <p>The redactd extension works inside your browser and keeps the list of replaced values in memory until you close the browser. It sends nothing unless you turn on “find names with our server”; then the text you redact is sent for scanning, held in memory and discarded, as described above.</p>
+        <p>The redactd extension works inside your browser and keeps the list of replaced values in memory until you close the browser. It sends nothing unless you turn on “find names with our server”; then the text you redact is sent for scanning, held in memory and discarded, as described above. If you turn on the warning for chat sites, the extension reads what you are about to send there and checks it on your device; it is not sent to us or kept.</p>
       </Section>
 
       <Section title="Why we may use it">
