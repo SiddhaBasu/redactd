@@ -1,5 +1,6 @@
 // Right-click a selection (or press Alt+Shift+R). In a text box the selection is replaced; anywhere else the result
 // opens in the extension's own window. Originals are never written into a web page.
+import { setGuard } from "./guard-control.ts";
 import { redactAndRemember } from "./session.ts";
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -56,4 +57,11 @@ chrome.commands.onCommand.addListener((command, tab) => {
   if (command === "redact-selection" && tab?.id != null) void handle("redact", tab.id);
 });
 
-(globalThis as typeof globalThis & { redactdHandle?: typeof handle }).redactdHandle = handle;   // for e2e/extension.e2e.cjs; pages cannot reach it
+// the send warning asks for a redaction; only this extension's own scripts can send this
+chrome.runtime.onMessage.addListener((m: { kind?: string; text?: string }, sender, reply) => {
+  if (sender.id !== chrome.runtime.id || m.kind !== "redact" || typeof m.text !== "string") return;
+  redactAndRemember(m.text).then((r) => reply({ output: r.output }), (e: Error) => reply({ error: e.message }));
+  return true;      // the reply comes later
+});
+
+Object.assign(globalThis, { redactdHandle: handle, redactdGuard: setGuard });   // for e2e/extension.e2e.cjs; pages cannot reach these

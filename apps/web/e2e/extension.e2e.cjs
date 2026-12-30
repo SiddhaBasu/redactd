@@ -10,7 +10,8 @@ const TEXT = "Reach Project Falcon lead at priya.raman@example.org or +1 (415) 5
   fs.cpSync(path.join(__dirname, "../../extension/dist"), ext, { recursive: true });
   const manifest = JSON.parse(fs.readFileSync(path.join(ext, "manifest.json")));
   fs.writeFileSync(path.join(ext, "manifest.json"), JSON.stringify({ ...manifest, host_permissions: ["http://127.0.0.1/*"] }));
-  const site = http.createServer((_, res) => res.setHeader("content-type", "text/html").end('<textarea id="box" rows="5" cols="90"></textarea><div id="rich" contenteditable="true"></div>'));
+  const site = http.createServer((_, res) => res.setHeader("content-type", "text/html").end('<textarea id="box" rows="5" cols="90"></textarea><div id="rich" contenteditable="true"></div><textarea id="chat"></textarea><ul id="sent"></ul>' +
+    '<script>const c = document.getElementById("chat"); c.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const li = document.createElement("li"); li.textContent = c.value; document.getElementById("sent").append(li); c.value = ""; } });</script>'));
   await new Promise((r) => site.listen(0, "127.0.0.1", r));
 
   const context = await chromium.launchPersistentContext(path.join(dir, "profile"), { channel: "chromium", args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
@@ -40,7 +41,26 @@ const TEXT = "Reach Project Falcon lead at priya.raman@example.org or +1 (415) 5
   };
   const box = await inPage("#box"), rich = await inPage("#rich");
 
+  // the send warning
+  await worker.evaluate(() => globalThis.redactdGuard(true, ["http://127.0.0.1/*"]));
+  await page.reload();
+  const chat = page.locator("#chat"), sentList = () => page.locator("#sent li").allInnerTexts();
+  await chat.fill("My email is priya.raman@example.org"); await chat.press("Enter");
+  const warning = page.getByRole("alertdialog", { name: "redactd warning" });
+  const warned = await warning.innerText(), held = await sentList();
+  await warning.getByRole("button", { name: "Redact" }).click();
+  await warning.waitFor({ state: "detached" });
+  await chat.press("Enter");
+  const afterRedact = await sentList();
+  await chat.fill("Nothing private here"); await chat.press("Enter");
+  await chat.fill("Call +1 (415) 555-0132"); await chat.press("Enter");
+  await warning.getByRole("button", { name: "Send as is" }).click(); await chat.press("Enter");
+  const all = await sentList();
+
   const checks = {
+    "a message with personal data is held, without repeating it": held.length === 0 && /Not sent/.test(warned) && !warned.includes("priya"),
+    "redact, then send, sends the placeholder": afterRedact.length === 1 && !afterRedact[0].includes("priya") && /\[CONTACT_\d\]/.test(afterRedact[0]),
+    "clean messages pass, and send as is works": all[1] === "Nothing private here" && all[2] === "Call +1 (415) 555-0132",
     "popup hides email, phone and listed words": !/priya|555-0132|Falcon/.test(redacted),
     "originals go back into the reply": restored === "Reply: I wrote to priya.raman@example.org about Project Falcon.",
     "a text box is replaced in place": !box.includes("@") && box.includes("[CONTACT_1]") && box.includes("[CONTACT_3]"),

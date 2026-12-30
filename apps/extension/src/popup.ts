@@ -1,5 +1,6 @@
 import { parseTerms } from "../../web/lib/presets.ts";
 import { putBack } from "./core.ts";
+import { CHAT_SITES, setGuard } from "./guard-control.ts";
 import { forget, HOST, redactAndRemember, saveSettings, settings, vault } from "./session.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -31,6 +32,12 @@ $("redact").addEventListener("click", doRedact);
 $("restore").addEventListener("click", doRestore);
 $("copy").addEventListener("click", async () => { await navigator.clipboard.writeText(out.value); say("Copied."); });
 $("forget").addEventListener("click", async () => { await forget(); input.value = ""; result(""); say("Originals forgotten."); });
+const guard = $<HTMLInputElement>("guard");
+guard.addEventListener("change", async () => {
+  if (guard.checked && !(await chrome.permissions.request({ origins: CHAT_SITES }))) guard.checked = false;
+  await setGuard(guard.checked);
+});
+chrome.scripting.getRegisteredContentScripts({ ids: ["guard"] }).then((s) => { guard.checked = s.length > 0; });
 server.addEventListener("change", async () => {
   if (server.checked && !(await chrome.permissions.request(HOST))) server.checked = false;
   await saveSettings({ server: server.checked }); scope();
