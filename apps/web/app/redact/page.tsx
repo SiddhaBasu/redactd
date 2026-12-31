@@ -13,6 +13,7 @@ import { PagePreview } from "../../components/PagePreview";
 import { count } from "../../lib/analytics";
 import { detectOnServer, extractOnServer, serverHealth } from "../../lib/api";
 import { DEFAULT_POLICY, loadPolicy, optionsFor, presetById, savePolicy, styleFor, type UserPolicy } from "../../lib/presets";
+import { identifying } from "../../lib/identify";
 import { approvedKeys, countsByType, doubtfulValues, emptyReview, rejectedKeys, reviewReducer, searchSpans, valueOf } from "../../lib/review";
 import { baseName, buildReport, redactedName, reportMarkdown, sha256 } from "../../lib/report";
 import { EXAMPLES, SAMPLE_NAME, SAMPLE_TEXT } from "../../lib/sample";
@@ -68,6 +69,7 @@ export default function RedactPage() {
   const [review, dispatch] = useReducer(reviewReducer, emptyReview);
   const [hidden, setHidden] = useState<Set<PiiType>>(new Set());
   const [dimSure, setDimSure] = useState(false);
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [peek, setPeek] = useState(true);             // hovering a placeholder shows the original
   const [termsVersion, setTermsVersion] = useState(0);   // remounts the term boxes after a button changed them
   const [view, setView] = useState<"review" | "diff" | "output" | "pages">("review");
@@ -119,7 +121,7 @@ export default function RedactPage() {
   }, [scan, review, text, apply]);
 
   // ---- loading a document
-  const resetDoc = (t: string, name: string) => { setPdf(null); setManual([]); setReply(""); setText(t); setFileName(name); setScan(null); setEditing(false); setError(null); setAttach(null); setView("review"); };
+  const resetDoc = (t: string, name: string) => { setPdf(null); setManual([]); setReply(""); setText(t); setFileName(name); setScan(null); setEditing(false); setError(null); setAttach(null); setView("review"); setDismissed(new Set()); };
   async function onFile(f: File, includeAttachments = false) {
     setError(null);
     try {
@@ -223,6 +225,17 @@ export default function RedactPage() {
     setAnnounce(`Saved to “${list === "allowTerms" ? "Never" : "Always"} redact” in Settings.`);
   };
   const focused = review.focus >= 0 ? spans[review.focus] : undefined;
+  const mayIdentify = useMemo(() => (scanned ? identifying(text, spans).filter((x) => !dismissed.has(x.key)) : []), [scanned, text, spans, dismissed]);
+  const showSentence = (at: { start: number; end: number }) => {
+    const first = spans.find((x) => x.start >= at.start && x.start < at.end);
+    if (!first) return;
+    setView((v) => (v === "pages" ? "review" : v));
+    dispatch({ type: "focus", id: first.id }); setTimeout(() => viewer.current?.scrollToSpan(first.id), 0);
+  };
+  const hideSentence = (at: { start: number; end: number }) => {
+    dispatch({ type: "add", spans: [{ start: at.start, end: at.end, type: "DEMOGRAPHIC", source: "manual", score: null, label: "manual", why: ["you hid this sentence"], sources: ["manual"] }] });
+    setAnnounce("Sentence hidden. Undo brings it back.");
+  };
   const addSelection = () => {
     const sel = viewer.current?.selection();
     if (!sel) { setAnnounce("Select some text in the document first."); return; }
@@ -571,6 +584,24 @@ export default function RedactPage() {
               <span className="muted">Or start from an example:</span>
               {EXAMPLES.map((x) => <button key={x.name} type="button" className="btn btn-sm" onClick={() => resetDoc(x.text, x.name)}>{x.label}</button>)}
             </div>
+          )}
+          {reviewing && mayIdentify.length > 0 && (
+            <details className="alert alert-warn text-xs" data-testid="may-identify">
+              <summary className="cursor-pointer font-semibold">May identify someone: {mayIdentify.length} sentence{mayIdentify.length === 1 ? "" : "s"} to check</summary>
+              <ul className="mt-2 max-h-48 space-y-2 overflow-auto">
+                {mayIdentify.map((x) => (
+                  <li key={x.start} className="space-y-1">
+                    <p className="break-words">“{x.key.length > 160 ? x.key.slice(0, 160) + "…" : x.key}”</p>
+                    <p className="muted">{x.why}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="btn btn-sm" onClick={() => showSentence(x)}>Show</button>
+                      <button type="button" className="btn btn-sm" onClick={() => hideSentence(x)}>Hide sentence</button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDismissed((d) => new Set(d).add(x.key))}>It’s fine</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           {reviewing && searchForm}
           {attachAlert}
