@@ -36,6 +36,7 @@ class Options:
     custom_terms: list[str] = field(default_factory=list)   # always redact these strings
     allow_terms: list[str] = field(default_factory=list)    # never redact these strings
     exclude_types: list[str] = field(default_factory=list)  # e.g. ["ORG", "DATE"] for the "Share with LLM" preset
+    amounts: bool = False            # also hide sums of money, durations and ages (rules amount_*; the Legal mode)
     structure: bool = True           # recognise payment / data formats: field names are never redacted, person-name
                                      # findings in bank / agent slots become ORG (redactd/structure.py)
     institution_ids: str = "redact"  # "keep": leave names, addresses and identifiers in bank / agent slots visible
@@ -443,6 +444,7 @@ def finalize(text: str, raw: list[Span], o: Options | None = None) -> list[Span]
     if o.structure:   # values typed by their field position in NACHA / EDIFACT records: rule-backed findings
         raw = list(raw) + [Span(a, b, t, "rules", None, lab, [_structure.FIELD_WHY], ["rules", "structure"])
                            for a, b, t, lab in _structure.field_spans(text)]
+    if not o.amounts: raw = [sp for sp in raw if not sp.label.startswith("amount_")]
     kept = []
     for sp in raw:
         s, e = trim_bounds(text, sp.start, sp.end)

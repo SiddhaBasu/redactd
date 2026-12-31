@@ -25,7 +25,7 @@ def predict(args):
     # the web app's Balanced setting: unsupported model findings under 0.65 stay visible
     raw = [s for s in raw if not (s.source == "distilled" and s.score is not None and s.score < 0.65 and "rules" not in s.sources)]
     out = {}
-    for name, o in (("workplace", Options()), ("legal", Options(org_allowlist=False, drop_nonpersonal_dates=False))):
+    for name, o in (("workplace", Options()), ("legal", Options(org_allowlist=False, drop_nonpersonal_dates=False, amounts=True))):
         out[name] = [(s.start, s.end) for s in finalize(text, raw, o)]
     return doc, out
 

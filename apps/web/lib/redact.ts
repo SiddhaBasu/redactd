@@ -436,6 +436,7 @@ export function finalize(text: string, raw: Span[], opts: Partial<Options> = {})
   const allow = new Set(o.allowTerms.filter((t) => normTerm(t)).map(normTerm));
   // values typed by their field position in NACHA / EDIFACT records: rule-backed findings
   if (o.structure) raw = [...raw, ...fieldSpans(text).map(([a, b, t, lab]) => mk(a, b, t, "rules", null, lab, [FIELD_WHY], ["rules", "structure"]))];
+  if (!o.amounts) raw = raw.filter((sp) => !sp.label?.startsWith("amount_"));
   const kept: Span[] = [];
   for (const sp of raw) {
     let [s, e] = trimBounds(text, sp.start, sp.end);

@@ -132,3 +132,10 @@ test("medical checksums match the Python rules", async () => {
   const got = detectRules(t).map((s) => [t.slice(s.start, s.end), s.type]);
   for (const [v, ty] of [["O positive", "HEALTH"], ["943 476 5919", "GOV_ID"], ["00123456", "GOV_ID"]]) assert.ok(got.some(([a, b]) => a === v && b === ty), v);
 });
+
+test("case numbers are always hidden; sums, durations and ages only when asked", () => {
+  const t = "Application no. 36244/06 concerns GBP 12,500 and a sentence of five years. He is aged 42. Budget 2024/25, pressure 120/80.";
+  const found = (amounts: boolean) => finalize(t, detectRules(t) as Span[], { amounts }).map((s) => t.slice(s.start, s.end));
+  assert.deepEqual(found(false), ["36244/06"]);
+  assert.deepEqual(found(true), ["36244/06", "GBP 12,500", "five years", "aged 42"]);
+});

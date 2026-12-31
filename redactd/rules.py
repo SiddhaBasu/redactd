@@ -150,7 +150,20 @@ EMAIL_STOP = r"(?:this|that|these|those|it|the|a|an|them|him|her|us|me|you|home|
 ACTION_VERBS = ("draft|send|check|follow up|review|share|update|book|chase|confirm|prepare|schedule|own|investigate|fix|"
                 "write|circulate|finalise|finalize|submit|set up|organise|organize|sign|approve|call|email|ping|reply|draft up")
 
+# Court and tribunal references ("application no. 36244/06"). Without a keyword only 4-6 digits before the slash count,
+# and never a year, so "2024/25" and a blood pressure of 120/80 are left alone.
+CASE_NO = r"\d{1,6}/(?:\d{4}|\d{2})"
+# Amounts, durations and ages: hidden only where the options ask (Options.amounts, the Legal mode); see post.py.
+_CUR = "GBP|USD|EUR|CHF|SEK|NOK|DKK|PLN|TRY|RUB|CAD|AUD|INR|JPY"
+_NUM = r"\d(?:[\d,.]*\d)?"
+_MAG = r"(?:\s?(?:million|billion|thousand|bn|m|k)\b)?"
+_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty|thirty"
+
 RULES = [
+    R("case_number", "GOV_ID", rf"\b(?:applications?|case|appeal|complaint|petition|docket|nos?\.)(?:\s{{0,2}}(?:nos?\.?|numbers?))?\s{{0,3}}[:#]?\s{{0,3}}({CASE_NO})(?![\w/])", "case or application number", flags="i"),
+    R("case_number_long", "GOV_ID", r"(?<![\w/.-])(?!(?:19|20)\d\d/)\d{4,6}/\d{2}(?![\w/-])", "case or application number"),
+    R("amount_money", "DEMOGRAPHIC", rf"(?:[£$€]|\b(?:{_CUR})\b)\s?{_NUM}{_MAG}|\b{_NUM}{_MAG}\s(?:{_CUR}|pounds(?: sterling)?|euros?|dollars|kronor|francs)\b", "sum of money"),
+    R("amount_duration", "DATE", rf"\b(?:\d{{1,3}}|{_WORDS})[ -](?:years?|months?|weeks?|days?)\b|\baged? \d{{1,3}}\b", "length of time or age", flags="i"),
     R("email", "CONTACT", r"(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}", "email address pattern"),
     R("email_obfuscated", "CONTACT",
       rf"{EMAIL_LOCAL}\s?[\[(](?:at|AT)[\])]\s?{EMAIL_LABEL}(?:{ANY_DOT}{EMAIL_LABEL}){{0,3}}{ANY_DOT}{TLD}\b"
