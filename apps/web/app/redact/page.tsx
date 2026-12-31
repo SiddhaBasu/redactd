@@ -13,6 +13,7 @@ import { PagePreview } from "../../components/PagePreview";
 import { count } from "../../lib/analytics";
 import { detectOnServer, extractOnServer, serverHealth } from "../../lib/api";
 import { DEFAULT_POLICY, loadPolicy, optionsFor, presetById, savePolicy, styleFor, type UserPolicy } from "../../lib/presets";
+import { personWarnings, some, type Found } from "../../lib/graph";
 import { identifying } from "../../lib/identify";
 import { approvedKeys, countsByType, doubtfulValues, emptyReview, rejectedKeys, reviewReducer, searchSpans, valueOf } from "../../lib/review";
 import { baseName, buildReport, redactedName, reportMarkdown, sha256 } from "../../lib/report";
@@ -226,6 +227,18 @@ export default function RedactPage() {
   };
   const focused = review.focus >= 0 ? spans[review.focus] : undefined;
   const mayIdentify = useMemo(() => (scanned ? identifying(text, spans).filter((x) => !dismissed.has(x.key)) : []), [scanned, text, spans, dismissed]);
+  // every finding, including the kinds this mode leaves visible (they can still point to someone)
+  const everything = useMemo(() => (scan && scanned ? finalize(text, scan.raw, { ...optionsFor(policy), excludeTypes: [] }) : []), [scan, scanned, text, policy]);
+  const aboutPeople = useMemo(() => {
+    if (!scanned) return [];
+    const extra = everything.filter((f) => !some(spans, f, () => true));
+    const covered = (f: Found) => some(accepted, f, (x) => x.start <= f.start && x.end >= f.end);
+    return personWarnings(text, [...spans, ...extra], covered).filter((x) => !dismissed.has(x.key));
+  }, [scanned, everything, spans, accepted, text, dismissed]);
+  const hideDetails = (found: Found[]) => {
+    dispatch({ type: "add", spans: found.map((f) => ({ start: f.start, end: f.end, type: f.type, source: "manual", score: null, label: "manual", why: ["you hid this person's details"], sources: ["manual"] })) });
+    setAnnounce("Their details are hidden. Undo brings them back.");
+  };
   const showSentence = (at: { start: number; end: number }) => {
     const first = spans.find((x) => x.start >= at.start && x.start < at.end);
     if (!first) return;
@@ -585,10 +598,21 @@ export default function RedactPage() {
               {EXAMPLES.map((x) => <button key={x.name} type="button" className="btn btn-sm" onClick={() => resetDoc(x.text, x.name)}>{x.label}</button>)}
             </div>
           )}
-          {reviewing && mayIdentify.length > 0 && (
+          {reviewing && mayIdentify.length + aboutPeople.length > 0 && (
             <details className="alert alert-warn text-xs" data-testid="may-identify">
-              <summary className="cursor-pointer font-semibold">May identify someone: {mayIdentify.length} sentence{mayIdentify.length === 1 ? "" : "s"} to check</summary>
+              <summary className="cursor-pointer font-semibold">May identify someone: {mayIdentify.length + aboutPeople.length} to check</summary>
               <ul className="mt-2 max-h-48 space-y-2 overflow-auto">
+                {aboutPeople.map((x) => (
+                  <li key={x.key} className="space-y-1">
+                    <p className="break-words font-semibold">About “{x.name}”</p>
+                    <p className="muted">{x.why}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="btn btn-sm" onClick={() => showSentence(x.at)}>Show</button>
+                      {x.visible.length > 0 && <button type="button" className="btn btn-sm" onClick={() => hideDetails(x.visible)}>Hide their details</button>}
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDismissed((d) => new Set(d).add(x.key))}>It’s fine</button>
+                    </div>
+                  </li>
+                ))}
                 {mayIdentify.map((x) => (
                   <li key={x.start} className="space-y-1">
                     <p className="break-words">“{x.key.length > 160 ? x.key.slice(0, 160) + "…" : x.key}”</p>

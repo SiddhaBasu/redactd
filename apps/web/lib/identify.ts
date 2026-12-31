@@ -6,16 +6,22 @@ import type { PiiType, ReviewSpan } from "./types.ts";
 /** Kinds of finding that describe a person without naming them, with the words used in the warning. */
 export const SORTS: Partial<Record<PiiType, string>> = { DEMOGRAPHIC: "a personal detail", HEALTH: "health", ADDRESS: "a place", ORG: "an organisation", DATE: "a date" };
 /** Words that say there are few such people. Without one, a sentence needs several details left visible. */
-const CUE = /\b(?:the only|only \w+ (?:who|in|on|at)|the sole|the one who|you know the one|there is one|there's one|one of (?:only )?(?:two|three)|the (?:youngest|oldest|newest)|the first (?:woman|man|person|female|male))\b/i;
+export const CUE = /\b(?:the only|(?:our|my|their|his|her) only|only \w+ (?:who|in|on|at)|the sole|the one who|you know the one|there is one|there's one|one of (?:only )?(?:two|three)|the (?:youngest|oldest|newest)|the first (?:woman|man|person|female|male))\b/i;
 
 export interface Identifying { start: number; end: number; why: string; key: string }
+
+const TITLE_END = /\b(?:Mr|Mrs|Ms|Dr|Prof|St)\.$/;
 
 export function sentences(text: string): [number, number][] {
   const out: [number, number][] = [];
   const re = /[^.!?\n]+(?:[.!?]+(?!\s|$)[^.!?\n]*)*[.!?]*/g;      // a full stop inside a token (a.b) does not end it
   for (let m = re.exec(text); m; m = re.exec(text)) {
     const lead = m[0].length - m[0].trimStart().length, s = m.index + lead, e = m.index + m[0].trimEnd().length;
-    if (e > s) out.push([s, e]);
+    if (e <= s) continue;
+    const prev = out[out.length - 1];
+    // "Ms. Reyes": the full stop after a title does not end the sentence
+    if (prev && TITLE_END.test(text.slice(prev[0], prev[1])) && !text.slice(prev[1], s).includes("\n")) prev[1] = e;
+    else out.push([s, e]);
   }
   return out;
 }
@@ -41,4 +47,4 @@ export function identifying(text: string, spans: ReviewSpan[], limit = 20): Iden
   }
   return out;
 }
-const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+export const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);

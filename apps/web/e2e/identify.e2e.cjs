@@ -31,6 +31,15 @@ const DOC = "Notes from Tuesday. The only female welder on the night shift at th
   await box.getByRole("button", { name: "It’s fine" }).click();
   await box.waitFor({ state: "detached" });
   console.log("  ✓ undo restores it, dismiss removes it");
+  // the person graph: clues spread over two sentences
+  await p.getByRole("button", { name: "New document" }).click();
+  await p.locator("#doc").fill("Dana Reyes joined the Boise plant in May. She is our only female welder.");
+  await scanButton(p).click();
+  await p.getByTestId("viewer").waitFor({ timeout: 10 * 60_000 });
+  await box.locator("summary").click();
+  assert.match(await box.innerText(), /About “Dana Reyes”/);
+  if (process.env.SHOT2) await p.screenshot({ path: process.env.SHOT2 });
+  console.log("  ✓ person warning across sentences");
   assert.deepEqual(errs, []);
   await browser.close();
   console.log("identify e2e passed");
